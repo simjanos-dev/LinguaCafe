@@ -33,7 +33,7 @@
                 <v-form v-model="isFormValid" ref="loginForm">
                     <!-- First user information alerts -->
                     <v-alert
-                        v-if="$props.userCount == 0 && !firstUserAdded"
+                        v-if="$props.hasUser === false && !firstUserAdded"
                         class="rounded-lg mb-8"
                         color="primary"
                         type="info"
@@ -129,7 +129,7 @@
 <script>
 export default {
     props: {
-        userCount: Number,
+        hasUser: { type: Boolean, default: null },
     },
     data: function () {
         return {

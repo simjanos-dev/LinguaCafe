@@ -74,11 +74,11 @@ class UserController extends Controller
 
     public function appUserData()
     {
-        $userCount = User::count();
+        $hasUser = User::query()->exists();
 
         if (!Auth::check()) {
             return response()->json([
-                'userCount' => $userCount,
+                'hasUser' => $hasUser,
             ]);
         }
 
@@ -108,7 +108,7 @@ class UserController extends Controller
 
         return response()->json([
             'language' => $selectedLanguage,
-            'userCount' => $userCount,
+            'hasUser' => $hasUser,
             'userName' => $userName,
             'userEmail' => $userEmail,
             'isAdmin' => $isAdmin,

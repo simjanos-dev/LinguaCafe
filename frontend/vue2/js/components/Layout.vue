@@ -171,7 +171,7 @@
                 :class="{ eink: theme == 'eink' }"
             >
                 <router-view
-                    :user-count="userCount"
+                    :has-user="hasUser"
                     :language="selectedLanguage"
                     :key="$route.fullPath"
                 ></router-view>
@@ -189,7 +189,7 @@ import { DefaultLocalStorageManager } from './../services/LocalStorageManagerSer
 export default {
     data: function () {
         return {
-            userCount: null,
+            hasUser: null,
             loading: true,
             selectedLanguage: null,
             theme: DefaultLocalStorageManager.loadSetting('theme') || 'light',
@@ -262,12 +262,12 @@ export default {
         axios.get('/api/users/data').then(response => {
             console.log('user data loaded', response.data)
             if (response.data.userUuid === undefined) {
-                this.userCount = response.data.userCount
+                this.hasUser = response.data.hasUser
                 this.initializeThemes(undefined)
             }
 
             this.selectedLanguage = response.data.language
-            this.userCount = response.data.userCount
+            this.hasUser = response.data.hasUser
 
             // set store data
             this.$store.commit('shared/setUuid', response.data.userUuid)

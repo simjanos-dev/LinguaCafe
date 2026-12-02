@@ -22,7 +22,7 @@ export default class AppService {
             })
 
             store.user = response.data.user ?? null
-            store.hasUser = response.data.userCount > 0
+            store.hasUser = response.data.hasUser === true
             store.language = response.data.user?.selected_language ?? null
             store.appDataInitialized = true
 
