@@ -13,7 +13,7 @@ const step = ref<'upload' | 'overview' | 'import'>('upload')
 const stepperItems: StepperItem[] = [
     { value: 'upload', title: 'Upload dictionary file', icon: 'i-lucide-upload' },
     { value: 'overview', title: 'Overview', icon: 'i-lucide-list' },
-    { value: 'import', title: 'Import', icon: 'i-lucide-download' },
+    { value: 'import', title: 'Import', icon: 'i-lucide-database' },
 ]
 
 const back = () => {
@@ -186,11 +186,11 @@ const startImport = async () => {
         <!-- step 3: import -->
         <template v-if="step === 'import'">
             <template v-if="importing">
-                <p class="mb-4">The dictionary is being imported. This might take a while.</p>
                 <div v-if="importPercentage !== null" class="mb-2 text-center font-semibold">
                     {{ importPercentage }}%
                 </div>
                 <UProgress v-model="importPercentage" size="2xl" />
+                <p class="mt-4">The dictionary is being imported. This might take a while...</p>
             </template>
 
             <div v-if="importResult === 'success'" class="flex flex-wrap justify-center">
