@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 import ImportDictionaryService from '@services/dictionaries/ImportDictionaryService'
 
+import type { StepperItem } from '@nuxt/ui'
 import type { SupportedDictionaryFile } from '@lctypes/dictionaries/SupportedDictionaryFile'
 
 const emit = defineEmits(['prevStep', 'close'])
@@ -9,6 +10,11 @@ const importDictionaryService = new ImportDictionaryService()
 
 // steps
 const step = ref<'upload' | 'overview'>('upload')
+const stepperItems: StepperItem[] = [
+    { value: 'upload', title: 'Upload dictionary file', icon: 'i-lucide-upload' },
+    { value: 'overview', title: 'Overview', icon: 'i-lucide-list' },
+    { value: 'import', title: 'Import', icon: 'i-lucide-download' },
+]
 
 const back = () => {
     if (step.value === 'upload') {
@@ -54,6 +60,9 @@ watch(dictionaryFile, async file => {
 
 <template>
     <div class="flex-1 p-4 sm:p-6">
+        <!-- disabled: steps change only through the footer buttons -->
+        <UStepper class="mb-6" :items="stepperItems" :model-value="step" disabled />
+
         <template v-if="step === 'upload'">
             <UFileUpload
                 v-model="dictionaryFile"
