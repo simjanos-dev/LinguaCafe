@@ -1,5 +1,7 @@
 import axios from 'axios'
 import ApiCallService from '@services/ApiCallService'
+import echo from '@services/Echo'
+import store from '@store/Store'
 
 import type { ApiCallResult } from '@src/types/apicall/ApiCallResult'
 import type { LaravelResource } from '@lctypes/apicall/LaravelResource'
@@ -42,9 +44,17 @@ export default class ImportDictionaryService {
     }
 
     async importSupportedDictionary(
-        dictionary: SupportedDictionaryFile
+        dictionary: SupportedDictionaryFile,
+        onProgress: (importedRecords: number) => void
     ): Promise<ApiCallResult<void>> {
+        const progressChannel = `dictionary-import-progress.${store.user?.uuid}`
+
         try {
+            echo.private(progressChannel).listen(
+                'DictionaryImportProgressedEvent',
+                (message: { importedRecords: number }) => onProgress(message.importedRecords)
+            )
+
             const response = await axios({
                 method: 'POST',
                 url: '/api/admin/dictionaries/import',
@@ -68,6 +78,8 @@ export default class ImportDictionaryService {
                 errorMessages: this.apiCallService.getErrorMessages(error),
                 status: error?.response?.status ?? null,
             }
+        } finally {
+            echo.leave(progressChannel)
         }
     }
 }

@@ -60,6 +60,8 @@ watch(dictionaryFile, async file => {
 // step 3: import
 const importing = ref(false)
 const importResult = ref<null | 'success' | 'error'>(null)
+// null: unknown record count, progress bar is indeterminate
+const importPercentage = ref<null | number>(null)
 
 // parent disables the close button while importing
 watch(importing, value => emit('importing', value))
@@ -69,11 +71,22 @@ const startImport = async () => {
         return
     }
 
+    const expectedRecordCount = dictionary.value.expectedRecordCount
     step.value = 'import'
+    importPercentage.value = expectedRecordCount ? 0 : null
     importing.value = true
-    const result = await importDictionaryService.importSupportedDictionary(dictionary.value)
-    importing.value = false
 
+    const result = await importDictionaryService.importSupportedDictionary(
+        dictionary.value,
+        importedRecords => {
+            // expectedRecordCount is 0 if unknown, and can be lower than the real count
+            importPercentage.value = expectedRecordCount
+                ? Math.min(100, Math.floor((importedRecords / expectedRecordCount) * 100))
+                : null
+        }
+    )
+
+    importing.value = false
     importResult.value = result.ok ? 'success' : 'error'
     if (result.ok) {
         emit('imported')
@@ -120,12 +133,18 @@ const startImport = async () => {
                         <td class="px-4 py-3 border border-default">{{ dictionary.name }}</td>
                     </tr>
                     <tr>
-                        <td class="px-4 py-3 border border-default text-muted">Database table name</td>
-                        <td class="px-4 py-3 border border-default">{{ dictionary.databaseName }}</td>
+                        <td class="px-4 py-3 border border-default text-muted">
+                            Database table name
+                        </td>
+                        <td class="px-4 py-3 border border-default">
+                            {{ dictionary.databaseName }}
+                        </td>
                     </tr>
                     <tr>
                         <td class="px-4 py-3 border border-default text-muted">Records</td>
-                        <td class="px-4 py-3 border border-default">{{ dictionary.expectedRecordCount.toLocaleString() }}</td>
+                        <td class="px-4 py-3 border border-default">
+                            {{ dictionary.expectedRecordCount.toLocaleString() }}
+                        </td>
                     </tr>
                     <tr>
                         <td class="px-4 py-3 border border-default text-muted">Source language</td>
@@ -156,7 +175,9 @@ const startImport = async () => {
                     </tr>
                     <tr>
                         <td class="px-4 py-3 border border-default text-muted">Filename</td>
-                        <td class="px-4 py-3 border border-default break-all">{{ dictionary.fileName }}</td>
+                        <td class="px-4 py-3 border border-default break-all">
+                            {{ dictionary.fileName }}
+                        </td>
                     </tr>
                 </tbody>
             </table>
@@ -166,17 +187,18 @@ const startImport = async () => {
         <template v-if="step === 'import'">
             <template v-if="importing">
                 <p class="mb-4">The dictionary is being imported. This might take a while.</p>
-                <!-- shortcut: indeterminate, Vue 3 has no Echo setup for DictionaryImportProgressedEvent yet -->
-                <UProgress />
+                <div v-if="importPercentage !== null" class="mb-2 text-center font-semibold">
+                    {{ importPercentage }}%
+                </div>
+                <UProgress v-model="importPercentage" size="2xl" />
             </template>
 
-            <UAlert
-                v-if="importResult === 'success'"
-                color="success"
-                icon="i-lucide-circle-check"
-                title="Import finished"
-                :description="`${dictionary?.name} has been imported successfully.`"
-            />
+            <div v-if="importResult === 'success'" class="flex flex-wrap justify-center">
+                <div class="w-full flex justify-center mb-4">
+                    {{ dictionary?.name }} has been imported successfully.
+                </div>
+                <UIcon name="i-lucide-circle-check" class="size-12 text-success" />
+            </div>
 
             <UAlert
                 v-if="importResult === 'error'"
@@ -187,7 +209,12 @@ const startImport = async () => {
                 <template #description>
                     Please make sure your dictionary file is the correct one. If the problem still
                     persists, please create a
-                    <a class="underline" href="https://github.com/simjanos-dev/LinguaCafe" target="_blank">GitHub</a>
+                    <a
+                        class="underline"
+                        href="https://github.com/simjanos-dev/LinguaCafe"
+                        target="_blank"
+                        >GitHub</a
+                    >
                     issue.
                 </template>
             </UAlert>

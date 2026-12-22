@@ -90,6 +90,7 @@ class UserController extends Controller
         $user = User::query()
             ->select([
                 'id',
+                'uuid',
                 'is_admin',
                 'name',
                 'email',
