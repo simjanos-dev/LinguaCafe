@@ -7,6 +7,7 @@ import DropdownMenu from './components/DropdownMenu.ts'
 import Input from './components/Input.ts'
 import InputNumber from './components/InputNumber.ts'
 import NavigationMenu from './components/NavigationMenu.ts'
+import Table from './components/Table.ts'
 
 export default {
     button: Button,
@@ -17,4 +18,5 @@ export default {
     input: Input,
     inputNumber: InputNumber,
     navigationMenu: NavigationMenu,
+    table: Table,
 }
