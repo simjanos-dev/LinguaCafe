@@ -56,6 +56,14 @@ const selectedDictionary = ref<null | string>(null)
         <template #content>
             <div class="flex items-center gap-1.5 p-4 sm:px-6 min-h-(--ui-header-height)">
                 <h2 class="text-highlighted font-semibold">Add dictionary</h2>
+                <UButton
+                    class="ml-auto"
+                    icon="i-lucide-x"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="Close"
+                    @click="modalOpened = false"
+                />
             </div>
 
             <DictionaryTypeSelection
