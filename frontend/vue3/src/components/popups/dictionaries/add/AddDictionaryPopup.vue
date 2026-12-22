@@ -47,7 +47,7 @@ const selectedDictionary = ref<null | string>(null)
 
 <template>
     <UModal
-        class="w-full max-w-xl"
+        class="w-full max-w-3xl"
         variant=""
         title="Add dictionary"
         v-model:open="modalOpened"

@@ -7,6 +7,20 @@ import type { SupportedDictionaryFile } from '@lctypes/dictionaries/SupportedDic
 const emit = defineEmits(['prevStep', 'close'])
 const importDictionaryService = new ImportDictionaryService()
 
+// steps
+const step = ref<'upload' | 'overview'>('upload')
+
+const back = () => {
+    if (step.value === 'upload') {
+        emit('prevStep')
+        return
+    }
+
+    step.value = 'upload'
+    dictionaryFile.value = null
+}
+
+// step 1: upload and validate dictionary file
 const dictionaryFile = ref<null | File>(null)
 const dictionary = ref<null | SupportedDictionaryFile>(null)
 const validating = ref(false)
@@ -40,44 +54,110 @@ watch(dictionaryFile, async file => {
 
 <template>
     <div class="flex-1 p-4 sm:p-6">
-        <UFileUpload
-            v-model="dictionaryFile"
-            class="w-full min-h-48"
-            layout="list"
-            icon="i-lucide-file"
-            label="Drop your dictionary file here or click to browse"
-            description="Supported dictionary files are listed in the user manual."
-            :disabled="validating"
-        />
+        <template v-if="step === 'upload'">
+            <UFileUpload
+                v-model="dictionaryFile"
+                class="w-full min-h-48"
+                layout="list"
+                icon="i-lucide-file"
+                label="Drop your dictionary file here or click to browse"
+                description="Supported dictionary files are listed in the user manual."
+                :disabled="validating"
+            />
 
-        <UProgress v-if="validating" class="mt-4" />
+            <UProgress v-if="validating" class="mt-4" />
 
-        <UAlert
-            v-if="invalidFile"
-            class="mt-4"
-            color="error"
-            icon="i-lucide-alert-triangle"
-            title="Unsupported file"
-            description="The selected file is not a supported dictionary file. Please upload a file from the sources listed in the user manual."
-        />
+            <UAlert
+                v-if="invalidFile"
+                class="mt-4"
+                color="error"
+                icon="i-lucide-alert-triangle"
+                title="Unsupported file"
+                description="The selected file is not a supported dictionary file. Please upload a file from the sources listed in the user manual."
+            />
+        </template>
+
+        <!-- step 2: overview -->
+        <template v-if="step === 'overview' && dictionary">
+            <p class="mb-4">Importing a large dictionary can take several minutes.</p>
+
+            <table class="w-full text-sm border border-default">
+                <tbody>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Dictionary name</td>
+                        <td class="px-4 py-3 border border-default">{{ dictionary.name }}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Database table name</td>
+                        <td class="px-4 py-3 border border-default">{{ dictionary.databaseName }}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Records</td>
+                        <td class="px-4 py-3 border border-default">{{ dictionary.expectedRecordCount.toLocaleString() }}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Source language</td>
+                        <td class="px-4 py-3 border border-default">
+                            <img
+                                :src="`/images/flags/${dictionary.sourceLanguage}.png`"
+                                class="w-10 h-[26px] rounded-xs object-fill"
+                            />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Target language</td>
+                        <td class="px-4 py-3 border border-default">
+                            <img
+                                :src="`/images/flags/${dictionary.targetLanguage}.png`"
+                                class="w-10 h-[26px] rounded-xs object-fill"
+                            />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Color</td>
+                        <td class="px-4 py-3 border border-default">
+                            <div
+                                class="w-12 h-[26px] rounded-xs border border-default"
+                                :style="{ backgroundColor: dictionary.color }"
+                            />
+                        </td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 border border-default text-muted">Filename</td>
+                        <td class="px-4 py-3 border border-default break-all">{{ dictionary.fileName }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </template>
     </div>
 
     <div class="flex justify-end p-4 sm:px-6">
         <UButton
             class="justify-center font-normal mr-2"
-            label="Cancel"
+            label="Back"
             type="button"
-            variant="link"
+            variant="outline"
             color="neutral"
-            @click="emit('close')"
+            @click="back"
         />
 
         <UButton
+            v-if="step === 'upload'"
             class="justify-center font-normal mr-2"
-            label="Back"
+            label="Next"
             type="button"
             color="primary"
-            @click="emit('prevStep')"
+            :disabled="!dictionary"
+            @click="step = 'overview'"
+        />
+
+        <!-- shortcut: import starts in step 3, not implemented yet -->
+        <UButton
+            v-if="step === 'overview'"
+            class="justify-center font-normal mr-2"
+            label="Import"
+            type="button"
+            color="primary"
         />
     </div>
 </template>
