@@ -40,4 +40,34 @@ export default class ImportDictionaryService {
             }
         }
     }
+
+    async importSupportedDictionary(
+        dictionary: SupportedDictionaryFile
+    ): Promise<ApiCallResult<void>> {
+        try {
+            const response = await axios({
+                method: 'POST',
+                url: '/api/admin/dictionaries/import',
+                data: {
+                    dictionarySourceLanguage: dictionary.sourceLanguage,
+                    dictionaryTargetLanguage: dictionary.targetLanguage,
+                    dictionaryName: dictionary.name,
+                    dictionaryDatabaseName: dictionary.databaseName,
+                    dictionaryFileName: dictionary.fileName,
+                },
+            })
+
+            return {
+                ok: true,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
 }

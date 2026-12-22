@@ -170,7 +170,7 @@ onMounted(() => {
 
 <template>
     <div class="mt-4">
-        <AddDictionaryPopup v-model="dictionaryPopup" />
+        <AddDictionaryPopup v-model="dictionaryPopup" @imported="loadDictionaries" />
 
         <div class="w-full flex flex-wrap bg-elevated/50 rounded-lg p-4 my-4">
             <div class="w-full flex justify-end">

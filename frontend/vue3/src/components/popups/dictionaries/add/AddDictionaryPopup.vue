@@ -13,7 +13,7 @@ const modalOpened = computed({
     set: value => emit('update:modelValue', value),
 })
 
-const emit = defineEmits(['update:modelValue'])
+const emit = defineEmits(['update:modelValue', 'imported'])
 
 watch(modalOpened, value => {
     if (!value) {
@@ -26,6 +26,7 @@ watch(modalOpened, value => {
 const resetForm = () => {
     step.value = 'dictionary-selection'
     selectedDictionary.value = null
+    importing.value = false
 }
 
 // steps
@@ -43,6 +44,9 @@ const nextStep = () => {
 
 // dictionary selection
 const selectedDictionary = ref<null | string>(null)
+
+// close button is disabled while importing
+const importing = ref(false)
 </script>
 
 <template>
@@ -62,6 +66,7 @@ const selectedDictionary = ref<null | string>(null)
                     color="neutral"
                     variant="ghost"
                     aria-label="Close"
+                    :disabled="importing"
                     @click="modalOpened = false"
                 />
             </div>
@@ -79,6 +84,8 @@ const selectedDictionary = ref<null | string>(null)
                 "
                 @close="modalOpened = false"
                 @prevStep="prevStep"
+                @imported="emit('imported')"
+                @importing="importing = $event"
             />
         </template>
     </UModal>

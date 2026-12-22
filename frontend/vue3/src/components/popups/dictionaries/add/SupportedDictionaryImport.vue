@@ -5,11 +5,11 @@ import ImportDictionaryService from '@services/dictionaries/ImportDictionaryServ
 import type { StepperItem } from '@nuxt/ui'
 import type { SupportedDictionaryFile } from '@lctypes/dictionaries/SupportedDictionaryFile'
 
-const emit = defineEmits(['prevStep', 'close'])
+const emit = defineEmits(['prevStep', 'close', 'imported', 'importing'])
 const importDictionaryService = new ImportDictionaryService()
 
 // steps
-const step = ref<'upload' | 'overview'>('upload')
+const step = ref<'upload' | 'overview' | 'import'>('upload')
 const stepperItems: StepperItem[] = [
     { value: 'upload', title: 'Upload dictionary file', icon: 'i-lucide-upload' },
     { value: 'overview', title: 'Overview', icon: 'i-lucide-list' },
@@ -56,12 +56,35 @@ watch(dictionaryFile, async file => {
 
     dictionary.value = result.data
 })
+
+// step 3: import
+const importing = ref(false)
+const importResult = ref<null | 'success' | 'error'>(null)
+
+// parent disables the close button while importing
+watch(importing, value => emit('importing', value))
+
+const startImport = async () => {
+    if (!dictionary.value) {
+        return
+    }
+
+    step.value = 'import'
+    importing.value = true
+    const result = await importDictionaryService.importSupportedDictionary(dictionary.value)
+    importing.value = false
+
+    importResult.value = result.ok ? 'success' : 'error'
+    if (result.ok) {
+        emit('imported')
+    }
+}
 </script>
 
 <template>
     <div class="flex-1 p-4 sm:p-6">
         <!-- disabled: steps change only through the footer buttons -->
-        <UStepper class="mb-6" :items="stepperItems" :model-value="step" disabled />
+        <UStepper class="mb-8" :items="stepperItems" :model-value="step" disabled />
 
         <template v-if="step === 'upload'">
             <UFileUpload
@@ -138,10 +161,42 @@ watch(dictionaryFile, async file => {
                 </tbody>
             </table>
         </template>
+
+        <!-- step 3: import -->
+        <template v-if="step === 'import'">
+            <template v-if="importing">
+                <p class="mb-4">The dictionary is being imported. This might take a while.</p>
+                <!-- shortcut: indeterminate, Vue 3 has no Echo setup for DictionaryImportProgressedEvent yet -->
+                <UProgress />
+            </template>
+
+            <UAlert
+                v-if="importResult === 'success'"
+                color="success"
+                icon="i-lucide-circle-check"
+                title="Import finished"
+                :description="`${dictionary?.name} has been imported successfully.`"
+            />
+
+            <UAlert
+                v-if="importResult === 'error'"
+                color="error"
+                icon="i-lucide-alert-triangle"
+                title="Import failed"
+            >
+                <template #description>
+                    Please make sure your dictionary file is the correct one. If the problem still
+                    persists, please create a
+                    <a class="underline" href="https://github.com/simjanos-dev/LinguaCafe" target="_blank">GitHub</a>
+                    issue.
+                </template>
+            </UAlert>
+        </template>
     </div>
 
     <div class="flex justify-end p-4 sm:px-6">
         <UButton
+            v-if="step !== 'import'"
             class="justify-center font-normal mr-2"
             label="Back"
             type="button"
@@ -160,13 +215,23 @@ watch(dictionaryFile, async file => {
             @click="step = 'overview'"
         />
 
-        <!-- shortcut: import starts in step 3, not implemented yet -->
         <UButton
             v-if="step === 'overview'"
             class="justify-center font-normal mr-2"
             label="Import"
             type="button"
             color="primary"
+            @click="startImport"
+        />
+
+        <UButton
+            v-if="step === 'import'"
+            class="justify-center font-normal mr-2"
+            label="Close"
+            type="button"
+            color="primary"
+            :disabled="importing"
+            @click="emit('close')"
         />
     </div>
 </template>
