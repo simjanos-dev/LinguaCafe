@@ -1,3 +1,5 @@
+**IMPORTANT: Keep every reply very short. Include only the minimum necessary information.**
+
 # LinguaCafe
 
 Self-hosted language learning platform: read texts, look up unknown words, review vocabulary.
