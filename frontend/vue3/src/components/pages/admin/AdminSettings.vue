@@ -51,6 +51,10 @@ const tabs = [
             <template #languages>
                 <Languages />
             </template>
+
+            <template #dictionaries>
+                <Dictionaries />
+            </template>
         </UTabs>
     </ContentSpacer>
 </template>

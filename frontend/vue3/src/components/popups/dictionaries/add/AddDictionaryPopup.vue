@@ -1,0 +1,77 @@
+<script setup lang="ts">
+import { DictionaryType } from '@lctypes/dictionaries/Dictionary'
+import { computed, watch, ref } from 'vue'
+
+// modal dialog
+type Props = {
+    modelValue: boolean
+}
+
+const { modelValue } = defineProps<Props>()
+const modalOpened = computed({
+    get: () => modelValue,
+    set: value => emit('update:modelValue', value),
+})
+
+const emit = defineEmits(['update:modelValue'])
+
+watch(modalOpened, value => {
+    if (!value) {
+        return
+    }
+
+    resetForm()
+})
+
+const resetForm = () => {
+    step.value = 'dictionary-selection'
+    selectedDictionary.value = null
+}
+
+// steps
+const step = ref<string>('dictionary-selection')
+
+const prevStep = () => {
+    step.value = 'dictionary-selection'
+}
+
+const nextStep = () => {
+    if (step.value === 'dictionary-selection') {
+        step.value = 'dictionary-import'
+    }
+}
+
+// dictionary selection
+const selectedDictionary = ref<null | string>(null)
+</script>
+
+<template>
+    <UModal
+        class="w-full max-w-xl"
+        variant=""
+        title="Add dictionary"
+        v-model:open="modalOpened"
+        :dismissible="false"
+    >
+        <template #content>
+            <div class="flex items-center gap-1.5 p-4 sm:px-6 min-h-(--ui-header-height)">
+                <h2 class="text-highlighted font-semibold">Add dictionary</h2>
+            </div>
+
+            <DictionaryTypeSelection
+                v-if="step === 'dictionary-selection'"
+                v-model="selectedDictionary"
+                @close="modalOpened = false"
+                @nextStep="nextStep"
+            />
+
+            <SupportedDictionaryImport
+                v-if="
+                    step === 'dictionary-import' && selectedDictionary === DictionaryType.Supported
+                "
+                @close="modalOpened = false"
+                @prevStep="prevStep"
+            />
+        </template>
+    </UModal>
+</template>

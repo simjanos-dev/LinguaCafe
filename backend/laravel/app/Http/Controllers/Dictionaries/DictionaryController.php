@@ -27,6 +27,13 @@ class DictionaryController extends Controller
     public function index()
     {
         $dictionaries = $this->dictionaryService->getDictionaries();
+        $dictionaries = $dictionaries->map(function(Dictionary $dictionary) {
+            $dictionary->source_language = LanguageConfig::load($dictionary->source_language);
+            $dictionary->target_language = LanguageConfig::load($dictionary->target_language);
+            $dictionary->loadRecordCount();    
+            
+            return $dictionary;
+        });
 
         return new DictionaryResourceCollection($dictionaries);
     }
@@ -40,10 +47,7 @@ class DictionaryController extends Controller
 
     public function update(UpdateDictionaryRequest $request, Dictionary $dictionary)
     {
-        $dictionaryData = collect($request->validated());
-        $dictionaryData = $dictionaryData->reject(function ($dictionaryData) {
-            return is_null($dictionaryData);
-        });
+        $dictionaryData = collect($request->validated())->whereNotNull();
 
         $this->dictionaryService->updateDictionary($dictionary, $dictionaryData);
 

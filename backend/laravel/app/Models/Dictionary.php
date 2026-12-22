@@ -21,6 +21,13 @@ class Dictionary extends Model
         'enabled',
     ];
 
+    public function casts(): array
+    {
+        return [
+            'enabled' => 'bool',
+        ];
+    }
+
     public function loadRecordCount(): void
     {
         if ($this->database_table_name == 'API') {

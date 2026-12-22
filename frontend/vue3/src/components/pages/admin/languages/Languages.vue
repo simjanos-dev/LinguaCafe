@@ -115,7 +115,7 @@ onMounted(() => {
                     class="ml-1"
                     size="md"
                     color="primary"
-                    icon="i-lucide-trash"
+                    icon="i-lucide-trash-2"
                     :disabled="loading"
                     @click="uninstallLanguagesPopup = true"
                     >Uninstall all</UButton
@@ -160,7 +160,7 @@ onMounted(() => {
                             <UIcon
                                 v-else
                                 name="i-lucide-circle-check"
-                                class="text-success size-7"
+                                class="text-success size-6"
                             />
                         </div>
                     </template>

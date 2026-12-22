@@ -6,7 +6,7 @@ import type { User } from '@lctypes/User.ts'
 import type { ApiCallResult } from '@src/types/apicall/ApiCallResult'
 import type { LaravelResource } from '@lctypes/apicall/LaravelResource'
 
-export default class AuthService {
+export default class UserService {
     apiCallService: ApiCallService
     toastService: ReturnType<typeof useToast>
 
