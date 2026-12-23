@@ -12,6 +12,29 @@ export default class LanguageService {
         this.apiCallService = new ApiCallService()
     }
 
+    async getLanguages(): Promise<ApiCallResult<Language[]>> {
+        try {
+            // returns a plain array, not a laravel resource
+            const response = await axios<Language[]>({
+                method: 'GET',
+                url: '/api/languages',
+            })
+
+            return {
+                ok: true,
+                data: response.data,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
+
     async getInstallRequiredLanguages(): Promise<ApiCallResult<Language[]>> {
         try {
             const response = await axios<LaravelResource<Language[]>>({

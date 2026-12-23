@@ -51,7 +51,7 @@ const importing = ref(false)
 
 <template>
     <UModal
-        class="w-full max-w-3xl"
+        class="w-full max-w-4xl"
         variant=""
         title="Add dictionary"
         v-model:open="modalOpened"
@@ -82,6 +82,14 @@ const importing = ref(false)
                 v-if="
                     step === 'dictionary-import' && selectedDictionary === DictionaryType.Supported
                 "
+                @close="modalOpened = false"
+                @prevStep="prevStep"
+                @imported="emit('imported')"
+                @importing="importing = $event"
+            />
+
+            <CustomDictionaryImport
+                v-if="step === 'dictionary-import' && selectedDictionary === DictionaryType.Custom"
                 @close="modalOpened = false"
                 @prevStep="prevStep"
                 @imported="emit('imported')"

@@ -82,4 +82,45 @@ export default class ImportDictionaryService {
             echo.leave(progressChannel)
         }
     }
+
+    async importCustomDictionary(data: {
+        file: File
+        delimiter: string
+        skipHeader: boolean
+        name: string
+        databaseName: string
+        sourceLanguage: string
+        targetLanguage: string
+        color: string
+    }): Promise<ApiCallResult<void>> {
+        try {
+            const formData = new FormData()
+            formData.append('dictionary', data.file)
+            formData.append('delimiter', data.delimiter)
+            formData.append('skipHeader', String(data.skipHeader))
+            formData.append('dictionaryName', data.name)
+            formData.append('databaseName', data.databaseName)
+            formData.append('sourceLanguage', data.sourceLanguage)
+            formData.append('targetLanguage', data.targetLanguage)
+            formData.append('color', data.color)
+
+            const response = await axios({
+                method: 'POST',
+                url: '/api/admin/dictionaries/import/csv',
+                data: formData,
+            })
+
+            return {
+                ok: true,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
 }
