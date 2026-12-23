@@ -17,6 +17,7 @@ Self-hosted language learning platform: read texts, look up unknown words, revie
 - No tests are written for now. Don't add tests unless asked. The existing tests were written by hand by the developer.
 - Follow the root `.prettierrc` and `.eslintrc.js` formatting.
 - No i18n: UI text is hardcoded in English.
+- Every frontend change must fit and work on mobile screens too, down to a reasonable screen size.
 - Vue 3 rewrite work happens on the `vue3` branch.
 - The Vue 3 dev watcher is already running (started by the developer). Do not start, restart, or build it yourself.
 - Dev environment runs in Docker (`docker-compose-dev.yml`). Containers: `linguacafe-webserver-dev`, `linguacafe-database-dev`, `linguacafe-redis-dev`, `linguacafe-python-service-dev`.
