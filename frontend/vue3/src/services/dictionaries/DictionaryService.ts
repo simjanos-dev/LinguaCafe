@@ -57,4 +57,25 @@ export default class DictionaryService {
             }
         }
     }
+
+    async deleteDictionary(id: number): Promise<ApiCallResult<null>> {
+        try {
+            const response = await axios({
+                method: 'DELETE',
+                url: `/api/admin/dictionaries/${id}`,
+            })
+
+            return {
+                ok: true,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
 }
