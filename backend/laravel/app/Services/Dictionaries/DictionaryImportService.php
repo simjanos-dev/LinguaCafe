@@ -1126,7 +1126,7 @@ class DictionaryImportService
         });
 
         // insert dictionary to the dictionaries table
-        $dictionary = DB::table('dictionaries')->where('name', $databaseTableName)->first();
+        $dictionary = DB::table('dictionaries')->where('database_table_name', $databaseTableName)->first();
         if (!$dictionary) {
             DB::table('dictionaries')->insert([
                 'name' => $dictionaryName,
