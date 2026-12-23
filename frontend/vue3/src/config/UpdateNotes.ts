@@ -2,6 +2,17 @@ import type { UpdateNote } from '@lctypes/updates/UpdateNote'
 
 const updateNotes: UpdateNote[] = [
     {
+        title: 'v0.17',
+        date: '',
+        summary: '',
+        description: '',
+        newFeatures: [],
+        bugFixes: [
+            'Importing a dictionary into an already existing dictionary table created a duplicate dictionary.',
+        ],
+        otherChanges: [],
+    },
+    {
         title: 'v0.15-beta',
         date: '2025-04-13',
         summary:
