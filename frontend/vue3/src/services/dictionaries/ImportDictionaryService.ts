@@ -5,6 +5,7 @@ import store from '@store/Store'
 
 import type { ApiCallResult } from '@src/types/apicall/ApiCallResult'
 import type { LaravelResource } from '@lctypes/apicall/LaravelResource'
+import type { DictionaryType } from '@lctypes/dictionaries/Dictionary'
 import type { SupportedDictionaryFile } from '@lctypes/dictionaries/SupportedDictionaryFile'
 
 export default class ImportDictionaryService {
@@ -108,6 +109,42 @@ export default class ImportDictionaryService {
                 method: 'POST',
                 url: '/api/admin/dictionaries/import/csv',
                 data: formData,
+            })
+
+            return {
+                ok: true,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
+
+    async storeApiDictionary(data: {
+        type: DictionaryType
+        name: string
+        sourceLanguage: string
+        targetLanguage: string
+        color: string
+        apiHost?: string
+    }): Promise<ApiCallResult<void>> {
+        try {
+            const response = await axios({
+                method: 'POST',
+                url: '/api/admin/dictionaries/store-api',
+                data: {
+                    type: data.type,
+                    name: data.name,
+                    sourceLanguage: data.sourceLanguage,
+                    targetLanguage: data.targetLanguage,
+                    color: data.color,
+                    api_host: data.apiHost,
+                },
             })
 
             return {

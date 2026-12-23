@@ -31,6 +31,7 @@ class StoreAPIDictionaryRequest extends FormRequest
             'name' => [
                 'required',
                 'string',
+                'max:256',
             ],
             'type' => [
                 'required',

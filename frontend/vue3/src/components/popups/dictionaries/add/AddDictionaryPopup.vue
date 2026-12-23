@@ -45,6 +45,18 @@ const nextStep = () => {
 // dictionary selection
 const selectedDictionary = ref<null | string>(null)
 
+const apiDictionaryTypes = [
+    DictionaryType.DeepL,
+    DictionaryType.MyMemory,
+    DictionaryType.LibreTranslate,
+    DictionaryType.CustomApi,
+] as const
+
+const isApiDictionaryType = (
+    value: null | string
+): value is (typeof apiDictionaryTypes)[number] =>
+    apiDictionaryTypes.includes(value as (typeof apiDictionaryTypes)[number])
+
 // close button is disabled while importing
 const importing = ref(false)
 </script>
@@ -90,6 +102,15 @@ const importing = ref(false)
 
             <CustomDictionaryImport
                 v-if="step === 'dictionary-import' && selectedDictionary === DictionaryType.Custom"
+                @close="modalOpened = false"
+                @prevStep="prevStep"
+                @imported="emit('imported')"
+                @importing="importing = $event"
+            />
+
+            <ApiDictionaryImport
+                v-if="step === 'dictionary-import' && isApiDictionaryType(selectedDictionary)"
+                :type="selectedDictionary"
                 @close="modalOpened = false"
                 @prevStep="prevStep"
                 @imported="emit('imported')"
