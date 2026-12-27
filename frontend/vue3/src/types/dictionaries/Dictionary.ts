@@ -12,6 +12,7 @@ export enum DictionaryType {
 export type Dictionary = {
     id: number
     name: string
+    type: string
     source_language: Language
     target_language: Language
     database_table_name: null | string

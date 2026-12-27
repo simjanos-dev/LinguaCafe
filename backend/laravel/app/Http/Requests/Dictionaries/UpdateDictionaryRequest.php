@@ -16,10 +16,12 @@ class UpdateDictionaryRequest extends FormRequest
         return [
             'name' => [
                 'string',
+                'max:256',
             ],
             'api_host' => [
                 'nullable',
                 'string',
+                'max:512',
             ],
             'source_language' => [
                 'string',

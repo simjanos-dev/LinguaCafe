@@ -6,12 +6,22 @@ import type { TableColumn } from '@nuxt/ui'
 import type { Dictionary } from '@lctypes/dictionaries/Dictionary'
 import AddDictionaryPopup from '@components/popups/dictionaries/add/AddDictionaryPopup.vue'
 import DeleteDictionaryPopup from '@components/popups/dictionaries/DeleteDictionaryPopup.vue'
+import EditDictionaryPopup from '@components/popups/dictionaries/EditDictionaryPopup.vue'
 
 const dictionaryService = new DictionaryService()
 const toastService = useToast()
 
 // add dictionary popup
 const dictionaryPopup = ref<boolean>(false)
+
+// edit dictionary popup
+const editPopup = ref<boolean>(false)
+const dictionaryToEdit = ref<null | Dictionary>(null)
+
+const openEditPopup = (dictionary: Dictionary) => {
+    dictionaryToEdit.value = dictionary
+    editPopup.value = true
+}
 
 // delete dictionary popup
 const deletePopup = ref<boolean>(false)
@@ -182,6 +192,11 @@ onMounted(() => {
     <div class="mt-4">
         <AddDictionaryPopup v-model="dictionaryPopup" @imported="loadDictionaries" />
 
+        <EditDictionaryPopup
+            v-model="editPopup"
+            :dictionary="dictionaryToEdit"
+            @updated="loadDictionaries"
+        />
         <DeleteDictionaryPopup
             v-model="deletePopup"
             :dictionary="dictionaryToDelete"
@@ -261,7 +276,7 @@ onMounted(() => {
                                 color="primary"
                                 variant="ghost"
                                 :disabled="loading"
-                                @click="dictionaryPopup = true"
+                                @click="openEditPopup(row.original)"
                             />
 
                             <UButton
