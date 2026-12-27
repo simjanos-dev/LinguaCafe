@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 
 const props = defineProps<{
     total: number
@@ -7,6 +7,16 @@ const props = defineProps<{
 
 const page = defineModel<number>('page', { required: true })
 const itemsPerPage = defineModel<number>('itemsPerPage', { required: true })
+
+const ensureValidPage = () => {
+    const lastPage = Math.max(1, Math.ceil(props.total / itemsPerPage.value))
+
+    if (page.value > lastPage) {
+        page.value = lastPage
+    }
+}
+
+watch(() => props.total, ensureValidPage)
 
 const rangeText = computed(() => {
     const previousItems = (page.value - 1) * itemsPerPage.value
