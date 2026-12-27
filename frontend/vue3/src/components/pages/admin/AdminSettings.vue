@@ -41,9 +41,8 @@ const tabs = [
 </script>
 
 <template>
-    <ContentSpacer class="w-full">
-        <!-- Tabs -->
-        <UTabs :items="tabs" size="lg">
+    <ContentSpacer class="w-full flex flex-col has-data-fill-height:h-dvh">
+        <UTabs class="flex-1 min-h-0" :items="tabs" size="lg" :ui="{ content: 'flex-1 min-h-0' }">
             <template #users>
                 <Users />
             </template>
@@ -54,6 +53,10 @@ const tabs = [
 
             <template #dictionaries>
                 <Dictionaries />
+            </template>
+
+            <template #fonts>
+                <Fonts />
             </template>
         </UTabs>
     </ContentSpacer>
