@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import FontTypeService from '@services/fonts/FontTypeService'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { getPaginationRowModel } from '@tanstack/vue-table'
+import TableSortHeader from '@components/custom/TableSortHeader.vue'
 
 import type { TableColumn } from '@nuxt/ui'
-import type { PaginationState } from '@tanstack/vue-table'
+import type { PaginationState, SortingState } from '@tanstack/vue-table'
 import type { FontType } from '@lctypes/fonts/FontType'
 
 const fontTypeService = new FontTypeService()
@@ -17,7 +18,8 @@ const fonts = ref<null | FontType[]>(null)
 const columns: TableColumn<FontType>[] = [
     {
         accessorKey: 'name',
-        header: 'Name',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Name' }),
+        sortingFn: 'alphanumeric',
     },
     {
         id: 'actions',
@@ -30,8 +32,10 @@ const columns: TableColumn<FontType>[] = [
     },
 ]
 
-// pagination
 const table = useTemplateRef('table')
+const sorting = ref<SortingState>([])
+
+// pagination
 const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
 const paginationOptions = {
     getPaginationRowModel: getPaginationRowModel(),
@@ -73,6 +77,7 @@ onMounted(() => {
             <UTable
                 ref="table"
                 v-model:global-filter="search"
+                v-model:sorting="sorting"
                 v-model:pagination="pagination"
                 class="mt-4"
                 sticky

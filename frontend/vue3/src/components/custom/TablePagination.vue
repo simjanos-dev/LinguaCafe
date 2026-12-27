@@ -7,6 +7,8 @@ const props = defineProps<{
     table: undefined | Table<T>
 }>()
 
+const search = computed(() => props.table?.getState().globalFilter)
+const sorting = computed(() => props.table?.getState().sorting)
 const total = computed(() => props.table?.getFilteredRowModel().rows.length ?? 0)
 
 const page = computed({
@@ -32,7 +34,7 @@ const goToFirstPage = () => {
 }
 
 watch(total, ensureValidPage)
-watch(() => props.table?.getState().globalFilter, goToFirstPage)
+watch([search, sorting], goToFirstPage)
 
 const rangeText = computed(() => {
     const previousItems = (page.value - 1) * itemsPerPage.value

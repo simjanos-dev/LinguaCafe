@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import UserService from '@services/users/UserService'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { getPaginationRowModel } from '@tanstack/vue-table'
+import TableSortHeader from '@components/custom/TableSortHeader.vue'
 import moment from 'moment'
 
 import type { User } from '@lctypes/User'
 import type { TableColumn } from '@nuxt/ui'
-import type { PaginationState } from '@tanstack/vue-table'
+import type { PaginationState, SortingState } from '@tanstack/vue-table'
 import CreateUserPopup from '@components/popups/users/CreateUserPopup.vue'
 
 const userService = new UserService()
@@ -23,7 +24,8 @@ const users = ref<null | User[]>(null)
 const columns: TableColumn<User>[] = [
     {
         accessorKey: 'name',
-        header: 'Name',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Name' }),
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => row.getValue('name'),
         meta: {
             class: {
@@ -33,7 +35,8 @@ const columns: TableColumn<User>[] = [
     },
     {
         accessorKey: 'email',
-        header: 'E-mail',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'E-mail' }),
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => row.getValue('email'),
         meta: {
             class: {
@@ -43,7 +46,7 @@ const columns: TableColumn<User>[] = [
     },
     {
         accessorKey: 'is_admin',
-        header: 'Admin',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Admin' }),
         meta: {
             class: {
                 th: 'text-center',
@@ -53,7 +56,8 @@ const columns: TableColumn<User>[] = [
     },
     {
         accessorKey: 'created_at',
-        header: 'Created at',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Created at' }),
+        sortingFn: 'text',
         cell: ({ row }) => {
             return moment(row.getValue('created_at')).format('YYYY-MM-DD HH:mm:ss')
         },
@@ -75,8 +79,10 @@ const columns: TableColumn<User>[] = [
     },
 ]
 
-// pagination
 const table = useTemplateRef('table')
+const sorting = ref<SortingState>([])
+
+// pagination
 const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
 const paginationOptions = {
     getPaginationRowModel: getPaginationRowModel(),
@@ -132,6 +138,7 @@ onMounted(() => {
             <UTable
                 ref="table"
                 v-model:global-filter="search"
+                v-model:sorting="sorting"
                 v-model:pagination="pagination"
                 :data="users ?? []"
                 :columns="columns"

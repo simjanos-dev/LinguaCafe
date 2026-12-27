@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import LanguageService from '@services/languages/LanguageService'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { getPaginationRowModel } from '@tanstack/vue-table'
+import TableSortHeader from '@components/custom/TableSortHeader.vue'
 import { toUpperCase } from '@src/helpers/StringHelper'
 
 import type { Language } from '@lctypes/Language'
 import type { TableColumn } from '@nuxt/ui'
-import type { PaginationState } from '@tanstack/vue-table'
+import type { PaginationState, SortingState } from '@tanstack/vue-table'
 
 const languageService = new LanguageService()
 
@@ -33,7 +34,8 @@ const columns: TableColumn<Language>[] = [
     },
     {
         accessorKey: 'name',
-        header: 'Name',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Name' }),
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => toUpperCase(row.getValue('name'), true),
         meta: {
             class: {
@@ -52,8 +54,10 @@ const columns: TableColumn<Language>[] = [
     },
 ]
 
-// pagination
 const table = useTemplateRef('table')
+const sorting = ref<SortingState>([])
+
+// pagination
 const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
 const paginationOptions = {
     getPaginationRowModel: getPaginationRowModel(),
@@ -141,6 +145,7 @@ onMounted(() => {
             <UTable
                 ref="table"
                 v-model:global-filter="search"
+                v-model:sorting="sorting"
                 v-model:pagination="pagination"
                 :data="languages ?? []"
                 :columns="columns"

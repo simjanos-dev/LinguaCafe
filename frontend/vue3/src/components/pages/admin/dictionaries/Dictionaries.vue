@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import DictionaryService from '@services/dictionaries/DictionaryService'
-import { onMounted, ref, useTemplateRef } from 'vue'
+import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { getPaginationRowModel } from '@tanstack/vue-table'
+import TableSortHeader from '@components/custom/TableSortHeader.vue'
 
 import type { TableColumn } from '@nuxt/ui'
-import type { PaginationState } from '@tanstack/vue-table'
+import type { PaginationState, SortingState } from '@tanstack/vue-table'
 import type { Dictionary } from '@lctypes/dictionaries/Dictionary'
 import AddDictionaryPopup from '@components/popups/dictionaries/add/AddDictionaryPopup.vue'
 import DeleteDictionaryPopup from '@components/popups/dictionaries/DeleteDictionaryPopup.vue'
@@ -109,7 +110,8 @@ const columns: TableColumn<Dictionary>[] = [
     },
     {
         accessorKey: 'name',
-        header: 'Name',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Name' }),
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => row.getValue('name'),
         meta: {
             class: {
@@ -121,7 +123,8 @@ const columns: TableColumn<Dictionary>[] = [
     {
         accessorKey: 'records',
         enableGlobalFilter: false,
-        header: 'Records',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Records' }),
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => row.getValue('records'),
         meta: {
             class: {
@@ -132,7 +135,8 @@ const columns: TableColumn<Dictionary>[] = [
     },
     {
         accessorKey: 'database_table_name',
-        header: 'Database',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Database' }),
+        sortingFn: 'alphanumeric',
         cell: ({ row }) => row.getValue('database_table_name'),
         meta: {
             class: {
@@ -143,7 +147,9 @@ const columns: TableColumn<Dictionary>[] = [
     },
     {
         accessorKey: 'source_language',
-        header: 'Source',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Source' }),
+        sortingFn: (a, b) =>
+            a.original.source_language.name.localeCompare(b.original.source_language.name),
         cell: ({ row }) => row.getValue('source_language'),
         meta: {
             class: {
@@ -154,7 +160,9 @@ const columns: TableColumn<Dictionary>[] = [
     },
     {
         accessorKey: 'target_language',
-        header: 'Target',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Target' }),
+        sortingFn: (a, b) =>
+            a.original.target_language.name.localeCompare(b.original.target_language.name),
         cell: ({ row }) => row.getValue('target_language'),
         meta: {
             class: {
@@ -165,7 +173,7 @@ const columns: TableColumn<Dictionary>[] = [
     },
     {
         accessorKey: 'enabled',
-        header: 'Enabled',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Enabled' }),
         cell: ({ row }) => row.getValue('enabled'),
         meta: {
             class: {
@@ -185,8 +193,10 @@ const columns: TableColumn<Dictionary>[] = [
     },
 ]
 
-// pagination
 const table = useTemplateRef('table')
+const sorting = ref<SortingState>([])
+
+// pagination
 const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
 const paginationOptions = {
     getPaginationRowModel: getPaginationRowModel(),
@@ -247,6 +257,7 @@ onMounted(() => {
             <UTable
                 ref="table"
                 v-model:global-filter="search"
+                v-model:sorting="sorting"
                 v-model:pagination="pagination"
                 class="mt-4"
                 sticky
