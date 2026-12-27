@@ -1,63 +1,58 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+
 import type { TabsItem } from '@nuxt/ui'
 
 const tabs = [
     {
         label: 'Users',
         icon: 'i-lucide-users',
-        slot: 'users',
+        value: 'users',
     },
     {
         label: 'Languages',
         icon: 'i-lucide-languages',
-        slot: 'languages',
+        value: 'languages',
     },
     {
         label: 'Dictionaries',
         icon: 'i-lucide-book-a',
-        slot: 'dictionaries',
+        value: 'dictionaries',
     },
     {
         label: 'Fonts',
         icon: 'i-lucide-type-outline',
-        slot: 'fonts',
+        value: 'fonts',
     },
     {
         label: 'Api',
         icon: 'i-lucide-waypoints',
-        slot: 'api',
+        value: 'api',
     },
     {
         label: 'Reviews',
         icon: 'i-lucide-rotate-cw-fading-clock',
-        slot: 'reviews',
+        value: 'reviews',
     },
     {
         label: 'Backup',
         icon: 'i-lucide-database-backup',
-        slot: 'backup',
+        value: 'backup',
     },
 ] satisfies TabsItem[]
+
+const activeTab = ref<string>('users')
 </script>
 
 <template>
     <ContentSpacer class="w-full flex flex-col has-data-fill-height:h-dvh">
-        <UTabs class="flex-1 min-h-0" :items="tabs" size="lg" :ui="{ content: 'flex-1 min-h-0' }">
-            <template #users>
-                <Users />
-            </template>
+        <UTabs v-model="activeTab" :items="tabs" :content="false" size="lg" />
 
-            <template #languages>
-                <Languages />
-            </template>
-
-            <template #dictionaries>
-                <Dictionaries />
-            </template>
-
-            <template #fonts>
-                <Fonts />
-            </template>
-        </UTabs>
+        <div class="flex-1 min-h-0 mt-2">
+            <Users v-if="activeTab === 'users'" />
+            <Languages v-else-if="activeTab === 'languages'" />
+            <Dictionaries v-else-if="activeTab === 'dictionaries'" />
+            <Fonts v-else-if="activeTab === 'fonts'" />
+        </div>
     </ContentSpacer>
 </template>
