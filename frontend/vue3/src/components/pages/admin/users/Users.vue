@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import UserService from '@services/users/UserService'
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, useTemplateRef } from 'vue'
+import { getPaginationRowModel } from '@tanstack/vue-table'
 import moment from 'moment'
 
 import type { User } from '@lctypes/User'
 import type { TableColumn } from '@nuxt/ui'
+import type { PaginationState } from '@tanstack/vue-table'
 import CreateUserPopup from '@components/popups/users/CreateUserPopup.vue'
 
 const userService = new UserService()
@@ -74,28 +76,12 @@ const columns: TableColumn<User>[] = [
 ]
 
 // pagination
-const itemsPerPage = ref<number>(10)
-const page = ref<number>(1)
-
-const filteredUsers = computed(() => {
-    const term = search.value.trim().toLowerCase()
-
-    return (users.value ?? []).filter(user =>
-        [user.name, user.email, user.created_at].some(value =>
-            String(value).toLowerCase().includes(term)
-        )
-    )
-})
-
-const paginatedUsers = computed(() => {
-    const start = (page.value - 1) * itemsPerPage.value
-
-    return filteredUsers.value.slice(start, start + itemsPerPage.value)
-})
-
-watch(search, () => {
-    page.value = 1
-})
+const table = useTemplateRef('table')
+const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
+const paginationOptions = {
+    getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
+}
 
 const loadUsers = async () => {
     loading.value = true
@@ -144,11 +130,15 @@ onMounted(() => {
                 />
             </div>
             <UTable
-                :data="paginatedUsers"
+                ref="table"
+                v-model:global-filter="search"
+                v-model:pagination="pagination"
+                :data="users ?? []"
                 :columns="columns"
                 class="mt-4"
                 sticky
                 :loading="loading"
+                :pagination-options="paginationOptions"
             >
                 <!-- Actions -->
                 <template #actions-cell="{ row }">
@@ -175,12 +165,7 @@ onMounted(() => {
                 </template>
             </UTable>
 
-            <TablePagination
-                v-model:page="page"
-                v-model:items-per-page="itemsPerPage"
-                class="mt-4"
-                :total="filteredUsers.length"
-            />
+            <TablePagination class="mt-4" :table="table?.tableApi" />
         </div>
     </div>
 </template>

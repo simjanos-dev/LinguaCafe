@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import LanguageService from '@services/languages/LanguageService'
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, useTemplateRef } from 'vue'
+import { getPaginationRowModel } from '@tanstack/vue-table'
 import { toUpperCase } from '@src/helpers/StringHelper'
 
 import type { Language } from '@lctypes/Language'
 import type { TableColumn } from '@nuxt/ui'
+import type { PaginationState } from '@tanstack/vue-table'
 
 const languageService = new LanguageService()
 
@@ -51,24 +53,12 @@ const columns: TableColumn<Language>[] = [
 ]
 
 // pagination
-const itemsPerPage = ref<number>(10)
-const page = ref<number>(1)
-
-const filteredLanguages = computed(() => {
-    const term = search.value.trim().toLowerCase()
-
-    return (languages.value ?? []).filter(language => language.name.toLowerCase().includes(term))
-})
-
-const paginatedLanguages = computed(() => {
-    const start = (page.value - 1) * itemsPerPage.value
-
-    return filteredLanguages.value.slice(start, start + itemsPerPage.value)
-})
-
-watch(search, () => {
-    page.value = 1
-})
+const table = useTemplateRef('table')
+const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
+const paginationOptions = {
+    getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
+}
 
 const loadLanguages = async () => {
     loading.value = true
@@ -149,11 +139,15 @@ onMounted(() => {
                 />
             </div>
             <UTable
-                :data="paginatedLanguages"
+                ref="table"
+                v-model:global-filter="search"
+                v-model:pagination="pagination"
+                :data="languages ?? []"
                 :columns="columns"
                 class="mt-4"
                 sticky
                 :loading="loading"
+                :pagination-options="paginationOptions"
             >
                 <template #flag-cell="{ row }">
                     <Flag :language="row.original" />
@@ -177,12 +171,7 @@ onMounted(() => {
                 </template>
             </UTable>
 
-            <TablePagination
-                v-model:page="page"
-                v-model:items-per-page="itemsPerPage"
-                class="mt-4"
-                :total="filteredLanguages.length"
-            />
+            <TablePagination class="mt-4" :table="table?.tableApi" />
         </div>
     </div>
 </template>

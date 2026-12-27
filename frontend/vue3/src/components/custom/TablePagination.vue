@@ -1,29 +1,45 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T">
 import { computed, watch } from 'vue'
 
+import type { Table } from '@tanstack/vue-table'
+
 const props = defineProps<{
-    total: number
+    table: undefined | Table<T>
 }>()
 
-const page = defineModel<number>('page', { required: true })
-const itemsPerPage = defineModel<number>('itemsPerPage', { required: true })
+const total = computed(() => props.table?.getFilteredRowModel().rows.length ?? 0)
+
+const page = computed({
+    get: () => (props.table?.getState().pagination.pageIndex ?? 0) + 1,
+    set: value => props.table?.setPageIndex(value - 1),
+})
+
+const itemsPerPage = computed({
+    get: () => props.table?.getState().pagination.pageSize ?? 10,
+    set: value => props.table?.setPagination({ pageIndex: 0, pageSize: value }),
+})
 
 const ensureValidPage = () => {
-    const lastPage = Math.max(1, Math.ceil(props.total / itemsPerPage.value))
+    const lastPage = Math.max(1, Math.ceil(total.value / itemsPerPage.value))
 
     if (page.value > lastPage) {
         page.value = lastPage
     }
 }
 
-watch(() => props.total, ensureValidPage)
+const goToFirstPage = () => {
+    page.value = 1
+}
+
+watch(total, ensureValidPage)
+watch(() => props.table?.getState().globalFilter, goToFirstPage)
 
 const rangeText = computed(() => {
     const previousItems = (page.value - 1) * itemsPerPage.value
-    const firstItem = Math.min(previousItems + 1, props.total)
-    const lastItem = Math.min(previousItems + itemsPerPage.value, props.total)
+    const firstItem = Math.min(previousItems + 1, total.value)
+    const lastItem = Math.min(previousItems + itemsPerPage.value, total.value)
 
-    return `${firstItem}-${lastItem} of ${props.total}`
+    return `${firstItem}-${lastItem} of ${total.value}`
 })
 </script>
 
@@ -37,7 +53,6 @@ const rangeText = computed(() => {
                 variant="subtle"
                 aria-label="Rows per page"
                 :items="[10, 20, 25, 50, 100]"
-                @update:model-value="page = 1"
             />
         </label>
 

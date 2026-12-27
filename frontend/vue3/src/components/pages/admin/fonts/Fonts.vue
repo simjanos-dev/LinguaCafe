@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import FontTypeService from '@services/fonts/FontTypeService'
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, useTemplateRef } from 'vue'
+import { getPaginationRowModel } from '@tanstack/vue-table'
 
 import type { TableColumn } from '@nuxt/ui'
+import type { PaginationState } from '@tanstack/vue-table'
 import type { FontType } from '@lctypes/fonts/FontType'
 
 const fontTypeService = new FontTypeService()
@@ -29,24 +31,12 @@ const columns: TableColumn<FontType>[] = [
 ]
 
 // pagination
-const itemsPerPage = ref<number>(10)
-const page = ref<number>(1)
-
-const filteredFonts = computed(() => {
-    const term = search.value.trim().toLowerCase()
-
-    return (fonts.value ?? []).filter(font => font.name.toLowerCase().includes(term))
-})
-
-const paginatedFonts = computed(() => {
-    const start = (page.value - 1) * itemsPerPage.value
-
-    return filteredFonts.value.slice(start, start + itemsPerPage.value)
-})
-
-watch(search, () => {
-    page.value = 1
-})
+const table = useTemplateRef('table')
+const pagination = ref<PaginationState>({ pageIndex: 0, pageSize: 10 })
+const paginationOptions = {
+    getPaginationRowModel: getPaginationRowModel(),
+    autoResetPageIndex: false,
+}
 
 const loadFonts = async () => {
     loading.value = true
@@ -81,11 +71,15 @@ onMounted(() => {
                 />
             </div>
             <UTable
+                ref="table"
+                v-model:global-filter="search"
+                v-model:pagination="pagination"
                 class="mt-4"
                 sticky
-                :data="paginatedFonts"
+                :data="fonts ?? []"
                 :columns="columns"
                 :loading="loading"
+                :pagination-options="paginationOptions"
             >
                 <!-- Actions -->
                 <template #actions-cell="{ row }">
@@ -111,12 +105,7 @@ onMounted(() => {
                 </template>
             </UTable>
 
-            <TablePagination
-                v-model:page="page"
-                v-model:items-per-page="itemsPerPage"
-                class="mt-4"
-                :total="filteredFonts.length"
-            />
+            <TablePagination class="mt-4" :table="table?.tableApi" />
         </div>
     </div>
 </template>
