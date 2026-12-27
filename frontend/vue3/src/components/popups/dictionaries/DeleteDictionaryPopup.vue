@@ -77,8 +77,9 @@ const deleteDictionary = async () => {
 
             <template v-else>
                 <div class="wrap-anywhere">
-                    Do you want to delete the dictionary <b>{{ dictionary?.name }}</b>
-                    ({{ dictionary?.database_table_name }})?
+                    Do you want to delete the dictionary <b>{{ dictionary?.name }}</b> ({{
+                        dictionary?.database_table_name
+                    }})?
                 </div>
 
                 <FormResponseErrorAlert
