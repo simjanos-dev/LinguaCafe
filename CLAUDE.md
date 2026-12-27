@@ -16,6 +16,7 @@ Self-hosted language learning platform: read texts, look up unknown words, revie
 - **Never commit anything.** The developer handles all git commits.
 - No tests are written for now. Don't add tests unless asked. The existing tests were written by hand by the developer.
 - Follow the root `.prettierrc` and `.eslintrc.js` formatting.
+- Avoid comments, except for unusual solutions. There, only write why it was needed, short and concise, in English.
 - No i18n: UI text is hardcoded in English.
 - Every frontend change must fit and work on mobile screens too, down to a reasonable screen size.
 - Vue 3 rewrite work happens on the `vue3` branch.
