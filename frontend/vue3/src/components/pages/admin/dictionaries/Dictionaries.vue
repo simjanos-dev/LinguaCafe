@@ -96,6 +96,17 @@ function highlightRow(id: number) {
 
 const columns: TableColumn<Dictionary>[] = [
     {
+        accessorKey: 'color',
+        header: 'Color',
+        enableGlobalFilter: false,
+        meta: {
+            class: {
+                th: 'text-center',
+                td: 'text-center',
+            },
+        },
+    },
+    {
         accessorKey: 'name',
         header: 'Name',
         cell: ({ row }) => row.getValue('name'),
@@ -232,6 +243,14 @@ onMounted(() => {
                     :loading="loading"
                     v-model:global-filter="search"
                 >
+                    <!-- Color -->
+                    <template #color-cell="{ row }">
+                        <div
+                            class="size-5 mx-auto rounded-full border border-default"
+                            :style="{ backgroundColor: row.original.color }"
+                        />
+                    </template>
+
                     <!-- Source language -->
                     <template #source_language-cell="{ row }">
                         <div class="w-full mx-auto">
