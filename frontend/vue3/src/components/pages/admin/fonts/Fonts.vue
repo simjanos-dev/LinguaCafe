@@ -10,6 +10,9 @@ import type { FontType } from '@lctypes/fonts/FontType'
 
 const fontTypeService = new FontTypeService()
 
+const fontPopup = ref<boolean>(false)
+const editedFont = ref<null | FontType>(null)
+
 // table
 const search = ref<string>('')
 const loading = ref<boolean>(false)
@@ -52,6 +55,16 @@ const loadFonts = async () => {
     }
 }
 
+const openUploadPopup = () => {
+    editedFont.value = null
+    fontPopup.value = true
+}
+
+const openEditPopup = (font: FontType) => {
+    editedFont.value = font
+    fontPopup.value = true
+}
+
 onMounted(() => {
     loadFonts()
 })
@@ -59,9 +72,16 @@ onMounted(() => {
 
 <template>
     <div class="h-full min-h-96 pt-4" data-fill-height>
+        <FontPopup v-model="fontPopup" :font="editedFont" @saved="loadFonts()" />
+
         <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
             <div class="w-full flex justify-end">
-                <UButton size="md" color="primary" icon="i-lucide-upload" :disabled="loading"
+                <UButton
+                    size="md"
+                    color="primary"
+                    icon="i-lucide-upload"
+                    :disabled="loading"
+                    @click="openUploadPopup()"
                     >Upload font</UButton
                 >
             </div>
@@ -86,15 +106,27 @@ onMounted(() => {
                 :loading="loading"
                 :pagination-options="paginationOptions"
             >
+                <template #name-cell="{ row }">
+                    <div class="flex items-center gap-2">
+                        {{ row.original.name }}
+                        <UTooltip v-if="row.original.default" text="System default">
+                            <span class="flex" role="img" aria-label="System default">
+                                <UIcon name="i-lucide-lock-keyhole" class="size-4 text-amber-500" />
+                            </span>
+                        </UTooltip>
+                    </div>
+                </template>
+
                 <!-- Actions -->
                 <template #actions-cell="{ row }">
                     <UButton
-                        icon="i-lucide-pen"
+                        :icon="row.original.default ? 'i-lucide-eye' : 'i-lucide-pen'"
                         size="md"
                         color="primary"
                         variant="ghost"
-                        aria-label="Edit font"
+                        :aria-label="row.original.default ? 'View font' : 'Edit font'"
                         :disabled="loading"
+                        @click="openEditPopup(row.original)"
                     />
 
                     <UButton
