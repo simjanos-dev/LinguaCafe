@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import FontTypeService from '@services/fonts/FontTypeService'
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import type { TableColumn } from '@nuxt/ui'
 import type { FontType } from '@lctypes/fonts/FontType'
@@ -8,6 +8,7 @@ import type { FontType } from '@lctypes/fonts/FontType'
 const fontTypeService = new FontTypeService()
 
 // table
+const search = ref<string>('')
 const loading = ref<boolean>(false)
 const fonts = ref<null | FontType[]>(null)
 
@@ -30,10 +31,21 @@ const columns: TableColumn<FontType>[] = [
 // pagination
 const itemsPerPage = ref<number>(10)
 const page = ref<number>(1)
+
+const filteredFonts = computed(() => {
+    const term = search.value.trim().toLowerCase()
+
+    return (fonts.value ?? []).filter(font => font.name.toLowerCase().includes(term))
+})
+
 const paginatedFonts = computed(() => {
     const start = (page.value - 1) * itemsPerPage.value
 
-    return fonts.value?.slice(start, start + itemsPerPage.value) ?? []
+    return filteredFonts.value.slice(start, start + itemsPerPage.value)
+})
+
+watch(search, () => {
+    page.value = 1
 })
 
 const loadFonts = async () => {
@@ -59,7 +71,15 @@ onMounted(() => {
                     >Upload font</UButton
                 >
             </div>
-
+            <div class="w-full">
+                <UInput
+                    v-model="search"
+                    class="w-full my-4"
+                    variant="subtle"
+                    placeholder="Search..."
+                    icon="i-lucide-search"
+                />
+            </div>
             <UTable
                 class="mt-4"
                 sticky
@@ -95,7 +115,7 @@ onMounted(() => {
                 v-model:page="page"
                 v-model:items-per-page="itemsPerPage"
                 class="mt-4"
-                :total="fonts?.length ?? 0"
+                :total="filteredFonts.length"
             />
         </div>
     </div>
