@@ -2,7 +2,7 @@
 import UserService from '@services/users/UserService'
 import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { getPaginationRowModel } from '@tanstack/vue-table'
-import TableSortHeader from '@components/custom/TableSortHeader.vue'
+import TableSortHeader from '@components/custom/tables/TableSortHeader.vue'
 import moment from 'moment'
 
 import type { User } from '@lctypes/User'

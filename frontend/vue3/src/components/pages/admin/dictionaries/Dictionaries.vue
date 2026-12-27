@@ -2,7 +2,7 @@
 import DictionaryService from '@services/dictionaries/DictionaryService'
 import { h, onMounted, ref, useTemplateRef } from 'vue'
 import { getPaginationRowModel } from '@tanstack/vue-table'
-import TableSortHeader from '@components/custom/TableSortHeader.vue'
+import TableSortHeader from '@components/custom/tables/TableSortHeader.vue'
 
 import type { TableColumn } from '@nuxt/ui'
 import type { PaginationState, SortingState } from '@tanstack/vue-table'
