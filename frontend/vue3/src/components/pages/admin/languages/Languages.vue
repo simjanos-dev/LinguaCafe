@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import LanguageService from '@services/languages/LanguageService'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { toUpperCase } from '@src/helpers/StringHelper'
 
 import type { Language } from '@lctypes/Language'
@@ -25,8 +25,7 @@ const columns: TableColumn<Language>[] = [
         header: 'Flag',
         meta: {
             class: {
-                th: 'text-center',
-                td: 'flex justify-center text-center',
+                th: 'w-px text-center',
             },
         },
     },
@@ -45,12 +44,31 @@ const columns: TableColumn<Language>[] = [
         header: 'Install',
         meta: {
             class: {
-                th: 'text-center',
-                td: 'text-center flex justify-center',
+                th: 'w-px text-center',
             },
         },
     },
 ]
+
+// pagination
+const itemsPerPage = ref<number>(10)
+const page = ref<number>(1)
+
+const filteredLanguages = computed(() => {
+    const term = search.value.trim().toLowerCase()
+
+    return (languages.value ?? []).filter(language => language.name.toLowerCase().includes(term))
+})
+
+const paginatedLanguages = computed(() => {
+    const start = (page.value - 1) * itemsPerPage.value
+
+    return filteredLanguages.value.slice(start, start + itemsPerPage.value)
+})
+
+watch(search, () => {
+    page.value = 1
+})
 
 const loadLanguages = async () => {
     loading.value = true
@@ -96,7 +114,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="mt-4">
+    <div class="h-full min-h-96 pt-4" data-fill-height>
         <UninstallEveryLanguagePopup
             v-model="uninstallLanguagesPopup"
             @uninstalled="reloadLanguages"
@@ -109,7 +127,7 @@ onMounted(() => {
             @installed="reloadLanguages"
         />
 
-        <div class="w-full flex flex-wrap bg-elevated/50 rounded-lg p-4 my-4">
+        <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
             <div class="w-full flex justify-end">
                 <UButton
                     class="ml-1"
@@ -130,42 +148,41 @@ onMounted(() => {
                     icon="i-lucide-search"
                 />
             </div>
-            <div class="w-full mt-4">
-                <UTable
-                    :data="languages ?? []"
-                    :columns="columns"
-                    class="flex-1"
-                    :loading="loading"
-                    v-model:global-filter="search"
-                >
-                    <!-- flag -->
-                    <template #flag-cell="{ row }">
-                        <Flag :language="row.original" />
-                    </template>
+            <UTable
+                :data="paginatedLanguages"
+                :columns="columns"
+                class="mt-4"
+                sticky
+                :loading="loading"
+            >
+                <template #flag-cell="{ row }">
+                    <Flag :language="row.original" />
+                </template>
 
-                    <!-- Actions -->
-                    <template #actions-cell="{ row }">
-                        <div class="w-full mx-auto flex justify-center">
-                            <UButton
-                                v-if="!languageInstalled(row.original)"
-                                class="ml-1"
-                                :icon="'i-lucide-hard-drive-download'"
-                                size="md"
-                                color="primary"
-                                :disabled="loading"
-                                @click="openInstallLanguagePopup(row.original)"
-                                >Install</UButton
-                            >
+                <template #actions-cell="{ row }">
+                    <div class="w-full h-8 flex items-center justify-center">
+                        <UButton
+                            v-if="!languageInstalled(row.original)"
+                            class="ml-1"
+                            :icon="'i-lucide-hard-drive-download'"
+                            size="md"
+                            color="primary"
+                            :disabled="loading"
+                            @click="openInstallLanguagePopup(row.original)"
+                            >Install</UButton
+                        >
 
-                            <UIcon
-                                v-else
-                                name="i-lucide-circle-check"
-                                class="text-success size-6"
-                            />
-                        </div>
-                    </template>
-                </UTable>
-            </div>
+                        <UIcon v-else name="i-lucide-circle-check" class="text-success size-6" />
+                    </div>
+                </template>
+            </UTable>
+
+            <TablePagination
+                v-model:page="page"
+                v-model:items-per-page="itemsPerPage"
+                class="mt-4"
+                :total="filteredLanguages.length"
+            />
         </div>
     </div>
 </template>
