@@ -30,6 +30,7 @@ const columns: TableColumn<User>[] = [
         meta: {
             class: {
                 th: 'text-center',
+                td: 'truncate',
             },
         },
     },
@@ -40,17 +41,8 @@ const columns: TableColumn<User>[] = [
         cell: ({ row }) => row.getValue('email'),
         meta: {
             class: {
-                th: 'text-center',
-            },
-        },
-    },
-    {
-        accessorKey: 'is_admin',
-        header: ({ column }) => h(TableSortHeader, { column, label: 'Admin' }),
-        meta: {
-            class: {
-                th: 'text-center',
-                td: 'text-center',
+                th: 'w-80 text-center',
+                td: 'truncate',
             },
         },
     },
@@ -63,7 +55,17 @@ const columns: TableColumn<User>[] = [
         },
         meta: {
             class: {
-                th: 'text-center',
+                th: 'w-52 text-center',
+                td: 'text-center',
+            },
+        },
+    },
+    {
+        accessorKey: 'is_admin',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Admin' }),
+        meta: {
+            class: {
+                th: 'w-28 text-center',
                 td: 'text-center',
             },
         },
@@ -73,7 +75,7 @@ const columns: TableColumn<User>[] = [
         header: 'Actions',
         meta: {
             class: {
-                th: 'w-px',
+                th: 'w-24',
             },
         },
     },
@@ -144,6 +146,7 @@ onMounted(() => {
                 :columns="columns"
                 class="mt-4"
                 sticky
+                :ui="{ base: 'table-fixed w-full min-w-4xl' }"
                 :loading="loading"
                 :pagination-options="paginationOptions"
             >
