@@ -1,6 +1,17 @@
 export default {
     slots: {
-        // default z-1 paints over modals, which have no z-index
         separator: 'z-0',
+    },
+    variants: {
+        sticky: {
+            true: {
+                root: [
+                    'isolate',
+                    '[&::-webkit-scrollbar]:size-2 [&::-webkit-scrollbar-track]:mt-12',
+                    '[&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-(--ui-border-accented)',
+                ],
+                thead: 'bg-[color-mix(in_srgb,var(--ui-bg-elevated)_50%,var(--ui-bg))] backdrop-blur-none',
+            },
+        },
     },
 }
