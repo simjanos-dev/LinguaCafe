@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import DictionaryService from '@services/dictionaries/DictionaryService'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 
 import type { TableColumn } from '@nuxt/ui'
 import type { Dictionary } from '@lctypes/dictionaries/Dictionary'
@@ -98,11 +98,9 @@ const columns: TableColumn<Dictionary>[] = [
     {
         accessorKey: 'color',
         header: 'Color',
-        enableGlobalFilter: false,
         meta: {
             class: {
-                th: 'text-center',
-                td: 'text-center',
+                th: 'w-px text-center',
             },
         },
     },
@@ -177,12 +175,35 @@ const columns: TableColumn<Dictionary>[] = [
         header: 'Actions',
         meta: {
             class: {
-                th: 'text-center',
-                td: 'text-center',
+                th: 'w-px',
             },
         },
     },
 ]
+
+// pagination
+const itemsPerPage = ref<number>(10)
+const page = ref<number>(1)
+
+const filteredDictionaries = computed(() => {
+    const term = search.value.trim().toLowerCase()
+
+    return (dictionaries.value ?? []).filter(dictionary =>
+        [dictionary.name, dictionary.database_table_name].some(value =>
+            value?.toLowerCase().includes(term)
+        )
+    )
+})
+
+const paginatedDictionaries = computed(() => {
+    const start = (page.value - 1) * itemsPerPage.value
+
+    return filteredDictionaries.value.slice(start, start + itemsPerPage.value)
+})
+
+watch(search, () => {
+    page.value = 1
+})
 
 const loadDictionaries = async () => {
     loading.value = true
@@ -200,7 +221,7 @@ onMounted(() => {
 </script>
 
 <template>
-    <div class="mt-4">
+    <div class="h-full min-h-96 pt-4" data-fill-height>
         <AddDictionaryPopup v-model="dictionaryPopup" @imported="loadDictionaries" />
 
         <EditDictionaryPopup
@@ -214,7 +235,7 @@ onMounted(() => {
             @deleted="loadDictionaries"
         />
 
-        <div class="w-full flex flex-wrap bg-elevated/50 rounded-lg p-4 my-4">
+        <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
             <div class="w-full flex justify-end">
                 <UButton
                     class="ml-1"
@@ -235,83 +256,82 @@ onMounted(() => {
                     icon="i-lucide-search"
                 />
             </div>
-            <div class="w-full mt-4">
-                <UTable
-                    class="flex-1"
-                    :data="dictionaries ?? []"
-                    :columns="columns"
-                    :loading="loading"
-                    v-model:global-filter="search"
-                >
-                    <!-- Color -->
-                    <template #color-cell="{ row }">
-                        <div
-                            class="size-5 mx-auto rounded-full border border-default"
-                            :style="{ backgroundColor: row.original.color }"
+            <UTable
+                class="mt-4"
+                sticky
+                :data="paginatedDictionaries"
+                :columns="columns"
+                :loading="loading"
+            >
+                <template #color-cell="{ row }">
+                    <div
+                        class="size-5 mx-auto rounded-full border border-default"
+                        :style="{ backgroundColor: row.original.color }"
+                    />
+                </template>
+
+                <template #source_language-cell="{ row }">
+                    <div class="w-full mx-auto">
+                        <Flag :language="row.original.source_language" class="mx-auto" />
+                    </div>
+                </template>
+
+                <template #target_language-cell="{ row }">
+                    <div class="w-full mx-auto">
+                        <Flag :language="row.original.target_language" class="mx-auto" />
+                    </div>
+                </template>
+
+                <template #enabled-cell="{ row }">
+                    <div class="w-full flex justify-center">
+                        <USwitch
+                            v-if="row.original.id !== highlightedRowId"
+                            :model-value="row.original.enabled"
+                            @update:model-value="toggleEnabled(row.original, $event)"
+                            :disabled="enabledStateLoading || highlightedRowId !== null"
+                            :loading="enabledStateLoading"
+                            class="mx-auto"
                         />
-                    </template>
 
-                    <!-- Source language -->
-                    <template #source_language-cell="{ row }">
-                        <div class="w-full mx-auto">
-                            <Flag :language="row.original.source_language" class="mx-auto" />
-                        </div>
-                    </template>
+                        <UIcon
+                            v-if="row.original.id === highlightedRowId"
+                            name="i-lucide-circle-check"
+                            class="size-5 text-success"
+                        />
+                    </div>
+                </template>
 
-                    <!-- Target language -->
-                    <template #target_language-cell="{ row }">
-                        <div class="w-full mx-auto">
-                            <Flag :language="row.original.target_language" class="mx-auto" />
-                        </div>
-                    </template>
+                <template #actions-cell="{ row }">
+                    <UButton
+                        aria-label="Edit dictionary"
+                        icon="i-lucide-pen"
+                        size="md"
+                        color="primary"
+                        variant="ghost"
+                        :disabled="loading"
+                        @click="openEditPopup(row.original)"
+                    />
 
-                    <!-- Enabled -->
-                    <template #enabled-cell="{ row }">
-                        <div class="w-full flex justify-center">
-                            <USwitch
-                                v-if="row.original.id !== highlightedRowId"
-                                :model-value="row.original.enabled"
-                                @update:model-value="toggleEnabled(row.original, $event)"
-                                :disabled="enabledStateLoading || highlightedRowId !== null"
-                                :loading="enabledStateLoading"
-                                class="mx-auto"
-                            />
+                    <UButton
+                        v-if="deletable(row.original)"
+                        class="ml-1"
+                        aria-label="Delete dictionary"
+                        icon="i-lucide-trash-2"
+                        size="md"
+                        color="error"
+                        variant="ghost"
+                        :disabled="loading"
+                        @click="openDeletePopup(row.original)"
+                    />
+                </template>
+            </UTable>
 
-                            <UIcon
-                                v-if="row.original.id === highlightedRowId"
-                                name="i-lucide-circle-check"
-                                class="size-5 text-success"
-                            />
-                        </div>
-                    </template>
-
-                    <!-- Actions -->
-                    <template #actions-cell="{ row }">
-                        <div class="w-full mx-auto">
-                            <UButton
-                                class="ml-1"
-                                :icon="loading ? '' : 'i-lucide-pen'"
-                                size="md"
-                                color="primary"
-                                variant="ghost"
-                                :disabled="loading"
-                                @click="openEditPopup(row.original)"
-                            />
-
-                            <UButton
-                                v-if="deletable(row.original)"
-                                class="ml-1"
-                                :icon="loading ? '' : 'i-lucide-trash-2'"
-                                size="md"
-                                color="error"
-                                variant="ghost"
-                                :disabled="loading"
-                                @click="openDeletePopup(row.original)"
-                            />
-                        </div>
-                    </template>
-                </UTable>
-            </div>
+            <TablePagination
+                v-model:page="page"
+                v-model:items-per-page="itemsPerPage"
+                class="mt-4"
+                :total="filteredDictionaries.length"
+            />
         </div>
     </div>
 </template>
