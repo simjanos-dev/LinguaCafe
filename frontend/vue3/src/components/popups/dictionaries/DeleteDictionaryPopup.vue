@@ -96,7 +96,7 @@ const deleteDictionary = async () => {
                     class="justify-center font-normal mr-2"
                     :label="finished ? 'Close' : 'Cancel'"
                     type="button"
-                    variant="outline"
+                    variant="link"
                     color="neutral"
                     :disabled="loading"
                     @click="modalOpened = false"

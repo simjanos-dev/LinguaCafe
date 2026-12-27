@@ -227,7 +227,7 @@ const startImport = async () => {
             class="justify-center font-normal mr-2"
             label="Back"
             type="button"
-            variant="outline"
+            variant="link"
             color="neutral"
             @click="back"
         />
