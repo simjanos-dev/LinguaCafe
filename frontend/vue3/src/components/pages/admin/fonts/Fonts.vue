@@ -109,7 +109,11 @@ onMounted(() => {
                 <template #name-cell="{ row }">
                     <div class="flex items-center gap-2">
                         {{ row.original.name }}
-                        <UTooltip v-if="row.original.default" text="System default">
+                        <UTooltip
+                            v-if="row.original.default"
+                            text="System default"
+                            :content="{ side: 'top' }"
+                        >
                             <span class="flex" role="img" aria-label="System default">
                                 <UIcon name="i-lucide-lock-keyhole" class="size-4 text-amber-500" />
                             </span>

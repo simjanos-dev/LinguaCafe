@@ -8,6 +8,7 @@ import Input from './components/Input.ts'
 import InputNumber from './components/InputNumber.ts'
 import NavigationMenu from './components/NavigationMenu.ts'
 import Table from './components/Table.ts'
+import Tooltip from './components/Tooltip.ts'
 
 export default {
     button: Button,
@@ -19,4 +20,5 @@ export default {
     inputNumber: InputNumber,
     navigationMenu: NavigationMenu,
     table: Table,
+    tooltip: Tooltip,
 }
