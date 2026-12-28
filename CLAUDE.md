@@ -32,5 +32,6 @@ Self-hosted language learning platform: read texts, look up unknown words, revie
 - Pages: `src/components/pages/<area>/`, popups: `src/components/popups/<domain>/`, shared components: `src/components/custom/`.
 - Before writing custom UI logic, check the Nuxt UI docs for a built-in option and use it the way the docs show.
 - Nuxt UI components and composables (e.g. `useToast`) are auto-imported. Theme overrides in `src/theme/`.
+- Tooltips always open on top: `<UTooltip :content="{ side: 'top' }">`.
 - Laravel serves the SPA via a catch-all route in `routes/web.php`; API routes are under `/api/...`.
 - The Vue 3 frontend reuses the existing Laravel endpoints that the Vue 2 frontend uses. Don't create parallel endpoints for it.
