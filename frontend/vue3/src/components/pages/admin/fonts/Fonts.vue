@@ -13,6 +13,9 @@ const fontTypeService = new FontTypeService()
 const fontPopup = ref<boolean>(false)
 const editedFont = ref<null | FontType>(null)
 
+const deletePopup = ref<boolean>(false)
+const fontToDelete = ref<null | FontType>(null)
+
 // table
 const search = ref<string>('')
 const loading = ref<boolean>(false)
@@ -65,6 +68,11 @@ const openEditPopup = (font: FontType) => {
     fontPopup.value = true
 }
 
+const openDeletePopup = (font: FontType) => {
+    fontToDelete.value = font
+    deletePopup.value = true
+}
+
 onMounted(() => {
     loadFonts()
 })
@@ -73,6 +81,7 @@ onMounted(() => {
 <template>
     <div class="h-full min-h-96 pt-4" data-fill-height>
         <FontPopup v-model="fontPopup" :font="editedFont" @saved="loadFonts()" />
+        <DeleteFontPopup v-model="deletePopup" :font="fontToDelete" @deleted="loadFonts()" />
 
         <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
             <div class="w-full flex justify-end">
@@ -142,6 +151,7 @@ onMounted(() => {
                         variant="ghost"
                         aria-label="Delete font"
                         :disabled="loading"
+                        @click="openDeletePopup(row.original)"
                     />
                 </template>
             </UTable>

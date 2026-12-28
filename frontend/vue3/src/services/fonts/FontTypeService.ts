@@ -90,4 +90,25 @@ export default class FontTypeService {
             }
         }
     }
+
+    async deleteFontType(id: number): Promise<ApiCallResult<void>> {
+        try {
+            const response = await axios({
+                method: 'DELETE',
+                url: `/api/admin/fonts/${id}`,
+            })
+
+            return {
+                ok: true,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
 }
