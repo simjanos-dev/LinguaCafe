@@ -53,6 +53,7 @@ const activeTab = ref<string>('users')
             <Languages v-else-if="activeTab === 'languages'" />
             <Dictionaries v-else-if="activeTab === 'dictionaries'" />
             <Fonts v-else-if="activeTab === 'fonts'" />
+            <ApiSettings v-else-if="activeTab === 'api'" />
         </div>
     </ContentSpacer>
 </template>
