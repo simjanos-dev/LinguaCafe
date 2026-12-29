@@ -26,7 +26,6 @@ const columns: TableColumn<User>[] = [
         accessorKey: 'name',
         header: ({ column }) => h(TableSortHeader, { column, label: 'Name' }),
         sortingFn: 'alphanumeric',
-        cell: ({ row }) => row.getValue('name'),
         meta: {
             class: {
                 th: 'text-center',
@@ -56,16 +55,6 @@ const columns: TableColumn<User>[] = [
         meta: {
             class: {
                 th: 'w-52 text-center',
-                td: 'text-center',
-            },
-        },
-    },
-    {
-        accessorKey: 'is_admin',
-        header: ({ column }) => h(TableSortHeader, { column, label: 'Admin' }),
-        meta: {
-            class: {
-                th: 'w-28 text-center',
                 td: 'text-center',
             },
         },
@@ -150,6 +139,24 @@ onMounted(() => {
                 :loading="loading"
                 :pagination-options="paginationOptions"
             >
+                <template #name-cell="{ row }">
+                    <div class="flex items-center gap-2">
+                        <span class="truncate">{{ row.original.name }}</span>
+                        <UTooltip
+                            v-if="row.original.is_admin"
+                            text="Admin"
+                            :content="{ side: 'top' }"
+                        >
+                            <span class="flex shrink-0" role="img" aria-label="Admin">
+                                <UIcon
+                                    name="i-lucide-shield-check"
+                                    class="size-5 text-amber-500"
+                                />
+                            </span>
+                        </UTooltip>
+                    </div>
+                </template>
+
                 <!-- Actions -->
                 <template #actions-cell="{ row }">
                     <UButton
@@ -161,17 +168,6 @@ onMounted(() => {
                         :disabled="loading"
                         @click="openEditUserPopup(row.original)"
                     />
-                </template>
-
-                <!-- Admin -->
-                <template #is_admin-cell="{ row }">
-                    <div class="w-full mx-auto flex justify-center">
-                        <UIcon
-                            v-if="row.original.is_admin"
-                            name="i-lucide-shield-check"
-                            class="size-6 text-amber-500"
-                        />
-                    </div>
                 </template>
             </UTable>
 

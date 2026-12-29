@@ -124,7 +124,7 @@ onMounted(() => {
                             :content="{ side: 'top' }"
                         >
                             <span class="flex" role="img" aria-label="System default">
-                                <UIcon name="i-lucide-lock-keyhole" class="size-4 text-amber-500" />
+                                <UIcon name="i-lucide-lock-keyhole" class="size-5 text-amber-500" />
                             </span>
                         </UTooltip>
                     </div>
