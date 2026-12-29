@@ -134,6 +134,14 @@ class VocabularySearchQuery
             $search = $search->orderBy('words_searchable', 'desc');
         }
 
+        if ($orderBy == 'reading' && $language->hasReading) {
+            $search = $search->orderBy('reading');
+        }
+
+        if ($orderBy == '-reading' && $language->hasReading) {
+            $search = $search->orderBy('reading', 'desc');
+        }
+
         if ($orderBy == 'stage') {
             $search = $search->orderBy('stage');
         }

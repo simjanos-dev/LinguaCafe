@@ -34,11 +34,19 @@ const orderBy = computed(() => {
         return null
     }
 
+    if (sort.id === 'reading' && Store.language?.hasReading) {
+        return sort.desc ? '-reading' : 'reading'
+    }
+
     if (sort.id === 'stage') {
         return sort.desc ? '-stage' : 'stage'
     }
 
-    return sort.desc ? '-words' : 'words'
+    if (sort.id === 'word') {
+        return sort.desc ? '-words' : 'words'
+    }
+
+    return null
 })
 
 // pagination
@@ -73,7 +81,7 @@ const columns: TableColumn<VocabularySearchItem>[] = [
     },
     {
         accessorKey: 'reading',
-        header: 'Reading',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Reading' }),
         meta: {
             class: {
                 td: 'whitespace-normal break-words',
