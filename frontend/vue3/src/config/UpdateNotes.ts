@@ -6,12 +6,35 @@ const updateNotes: UpdateNote[] = [
         date: '',
         summary: '',
         description: '',
-        newFeatures: [],
+        newFeatures: ['Rewritten frontend in Vue3'],
         bugFixes: [
             'Importing a dictionary into an already existing dictionary table created a duplicate dictionary.',
             "Sorting by words didn't work correctly with phrases on the vocabulary page.",
         ],
         otherChanges: [],
+    },
+    {
+        title: 'v0.16',
+        date: '',
+        summary:
+            'This update adds support for 26 new languages, improves lemmas for several existing ones, and adds a continue reading feature.',
+        description: '',
+        newFeatures: [
+            'Added new languages: Bulgarian, Afrikaans, Armenian, Basque, Belarusian, Buryat, Catalan, Erzya, Estonian, Faroese, Galician, Hindi, Hungarian, Icelandic, Indonesian, Irish, Kazakh, Kyrgyz, Latvian, Lithuanian, Maltese, North sami, Serbian, Slovak, Tamil, Telugu.',
+            'Replaced tokenizers with stanza for languages that had no lemmas: Latin, Welsh, Czech.',
+            'Replaced Finnish tokenizer with stanza to improve lemmas.',
+            'Installed languages are now cached to load them faster.',
+            'Added context to custom API dictionary requests.',
+            'Added continue reading feature.',
+            'Added support for more subtitle formats.',
+            'Added support for preserving white spaces in imported e-books.',
+        ],
+        bugFixes: [
+            'Word counts were not fully visible in chapters where the number was too large.',
+            'Turkish tokenizer was replaced with stanza because spacy was not functional.',
+            'Deleting dictionaries broke the database in rare cases.',
+        ],
+        otherChanges: ['Lot of code has been refactored.'],
     },
     {
         title: 'v0.15-beta',
