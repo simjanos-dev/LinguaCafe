@@ -9,6 +9,7 @@ export type Language = {
     linguacafeSupport: boolean
     installRequired: boolean
     wordsSeparatedBySpaces: boolean
+    hasReading: boolean
     websiteImportSupport: boolean
     tokenizer: Tokenizer
     deeplCode: null | string
