@@ -24,7 +24,7 @@ const setMonthDays = () => {
 
     const yearStart = month.clone().startOf('month')
     const calendarStart = month.clone().startOf('month').startOf('week')
-    const calendarEnd = month.clone().endOf('month').endOf('week')
+    const calendarEnd = calendarStart.clone().add(6, 'weeks')
 
     let currentDate = calendarStart.clone()
 

@@ -83,12 +83,9 @@ const getDayTooltip = () => {
     <div
         :class="[
             day.outsideMonth
-                ? ''
+                ? 'border-2 border-transparent bg-elevated/20'
                 : 'border-2 border-transparent bg-elevated hover:border-inverted/25',
-            isGoalAchieved && !day.outsideMonth
-                ? 'border-1 border-success/0'
-                : 'border-1 border-transparent',
-            'flex justify-center items-center mx-0.5 md:mx-1 flex-1 md:h-20 select-none rounded-sm',
+            'flex justify-center items-center mx-0.5 md:mx-1 flex-1 h-10 sm:h-14 md:h-20 select-none rounded-sm',
         ]"
         @click="openModal()"
     >
@@ -97,10 +94,22 @@ const getDayTooltip = () => {
         <!-- Achieved quantity text -->
         <div
             class="w-full h-full p-1 sm:p-2 flex flex-col justify-between"
-            v-if="!day.outsideMonth && isGoalType(selectedGoal)"
+            v-if="isGoalType(selectedGoal)"
         >
-            <div class="w-full font-bold text-xs sm:text-base mb-1">{{ day.day }}</div>
-            <template v-if="Store.calendar?.goals[selectedGoal]?.goalAchievements[day.date]">
+            <div
+                :class="[
+                    'w-full font-bold text-xs sm:text-base mb-1',
+                    day.outsideMonth ? 'opacity-25' : '',
+                ]"
+            >
+                {{ day.day }}
+            </div>
+            <template
+                v-if="
+                    !day.outsideMonth &&
+                    Store.calendar?.goals[selectedGoal]?.goalAchievements[day.date]
+                "
+            >
                 <UTooltip
                     arrow
                     :content="{ side: 'top', sideOffset: 4 }"
