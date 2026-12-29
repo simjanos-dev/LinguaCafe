@@ -44,7 +44,13 @@ class SearchVocabularyRequest extends FormRequest
             ],
             'page' => [
                 'required',
-                'numeric',
+                'integer',
+                'min:1',
+            ],
+            'itemsPerPage' => [
+                'required',
+                'integer',
+                'min:1',
             ],
         ];
     }

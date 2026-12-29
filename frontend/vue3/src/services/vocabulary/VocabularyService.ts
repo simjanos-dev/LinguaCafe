@@ -21,13 +21,24 @@ export default class VocabularyService {
         translation: null | 'not empty',
         phrases: null | 'only words' | 'only phrases',
         orderBy: 'words' | 'words desc' | 'stage' | 'stage desc',
-        page: number
+        page: number,
+        itemsPerPage: number
     ): Promise<ApiCallResult<VocabularySearchResult>> {
         try {
             const response = await axios<LaravelResource<VocabularySearchResult>>({
                 method: 'POST',
                 url: '/api/vocabulary/search',
-                data: { text, book, chapter, stage, translation, phrases, orderBy, page },
+                data: {
+                    text,
+                    book,
+                    chapter,
+                    stage,
+                    translation,
+                    phrases,
+                    orderBy,
+                    page,
+                    itemsPerPage,
+                },
             })
 
             return {

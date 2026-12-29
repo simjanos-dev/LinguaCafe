@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import ContentSpacer from '@components/custom/ContentSpacer.vue'
+import BackendTablePagination from '@components/custom/tables/BackendTablePagination.vue'
 import VocabularyService from '@services/vocabulary/VocabularyService'
 import { stageToText } from '@src/helpers/StageHelper'
 import Store from '@store/Store'
@@ -20,7 +21,11 @@ const stage = ref<null | Stage>(null)
 const translation = ref<null | 'not empty'>(null)
 const phrases = ref<null | 'only words' | 'only phrases'>(null)
 const orderBy = ref<'words' | 'words desc' | 'stage' | 'stage desc'>('words')
+
+// pagination
 const page = ref<number>(1)
+const itemsPerPage = ref<number>(25)
+const wordCount = ref<number>(0)
 
 // table
 const loading = ref<boolean>(false)
@@ -102,7 +107,8 @@ const loadVocabulary = async () => {
         translation.value,
         phrases.value,
         orderBy.value,
-        page.value
+        page.value,
+        itemsPerPage.value
     )
 
     loading.value = false
@@ -120,7 +126,17 @@ const loadVocabulary = async () => {
     }
 
     words.value = response.data.words
+    wordCount.value = response.data.wordCount
 }
+
+const goToFirstPage = () => {
+    page.value = 1
+}
+
+const filters = [text, book, chapter, stage, translation, phrases, orderBy]
+
+watch([...filters, itemsPerPage], goToFirstPage)
+watch([...filters, itemsPerPage, page], loadVocabulary)
 
 onMounted(() => {
     loadVocabulary()
@@ -149,6 +165,14 @@ onMounted(() => {
                     />
                 </template>
             </UTable>
+
+            <BackendTablePagination
+                v-model:page="page"
+                v-model:items-per-page="itemsPerPage"
+                class="mt-4"
+                :total="wordCount"
+                :loading="loading"
+            />
         </div>
     </ContentSpacer>
 </template>

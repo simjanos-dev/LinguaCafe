@@ -32,7 +32,8 @@ class VocabularyController extends Controller
             phrases: $request->validated('phrases'),
             orderBy: $request->validated('orderBy'),
             translation: $request->validated('translation'),
-            page: $request->validated('page')
+            page: $request->validated('page'),
+            itemsPerPage: $request->validated('itemsPerPage')
         );
 
         return response()->json([

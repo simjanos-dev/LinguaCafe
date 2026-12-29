@@ -11,13 +11,6 @@ use App\Queries\VocabularySearchQuery;
 
 class VocabularyService
 {
-    private $itemsPerPage;
-
-    public function __construct()
-    {
-        $this->itemsPerPage = 30;
-    }
-
     public function searchVocabulary(
         User $user,
         LanguageConfig $language,
@@ -28,7 +21,8 @@ class VocabularyService
         ?string $phrases,
         string $orderBy,
         ?string $translation,
-        int $page
+        int $page,
+        int $itemsPerPage
     ): VocabularySearchResultData {
         // get books and chapters
         $books = Book::query()
@@ -53,8 +47,8 @@ class VocabularyService
         );
 
         $wordCount = $search->count();
-        $pageCount = ceil($wordCount / $this->itemsPerPage);
-        $words = $search->skip(($page - 1) * $this->itemsPerPage)->take($this->itemsPerPage)->get();
+        $pageCount = ceil($wordCount / $itemsPerPage);
+        $words = $search->skip(($page - 1) * $itemsPerPage)->take($itemsPerPage)->get();
 
         return new VocabularySearchResultData(
             wordCount: $wordCount,
