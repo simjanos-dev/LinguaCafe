@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, watch } from 'vue'
 
 import type { Moment } from 'moment'
 import moment from 'moment'
@@ -13,8 +13,7 @@ const { value = moment().startOf('year') } = defineProps<Props>()
 const emit = defineEmits(['update:value'])
 
 const opened = ref<boolean>(false)
-const selectedDate = ref<Moment>(moment().startOf('month'))
-const monthPickerYear = ref<Moment>(moment().startOf('year'))
+const monthPickerYear = ref<Moment>(value)
 const months = ref<string[]>([
     'January',
     'February',
@@ -44,11 +43,7 @@ const close = (): void => {
 // })
 
 const selectMonth = (month: string): void => {
-    selectedDate.value.year(monthPickerYear.value.year())
-    selectedDate.value.month(month)
-
-    selectedDate.value = selectedDate.value.clone()
-    emit('update:value', selectedDate.value)
+    emit('update:value', value.clone().year(monthPickerYear.value.year()).month(month))
     close()
 }
 
@@ -60,9 +55,12 @@ const nextYear = () => {
     monthPickerYear.value = monthPickerYear.value.clone().add(12, 'months')
 }
 
-onMounted(() => {
-    monthPickerYear.value = value
-})
+watch(
+    () => value,
+    newValue => {
+        monthPickerYear.value = newValue
+    }
+)
 </script>
 
 <template>
@@ -73,7 +71,7 @@ onMounted(() => {
             variant="subtle"
             icon="i-lucide-calendar"
         >
-            {{ selectedDate.format('YYYY - MMM') }}
+            {{ value.format('YYYY - MMM') }}
         </UButton>
 
         <template #content>

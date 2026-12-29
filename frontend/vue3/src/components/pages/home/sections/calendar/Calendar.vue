@@ -92,14 +92,14 @@ onMounted(() => {
         <div class="flex flex-wrap w-full justify-between gap-x-2 mt-2">
             <CalendarYearHeatmap
                 v-if="isHeatmap && Store.calendar"
-                :month="selectedDate"
+                v-model:month="selectedDate"
                 :selected-goal="selectedCalendarGoalType"
                 :most-due-reviews="mostDueReviews"
             />
 
             <CalendarMonth
                 v-if="!isHeatmap && Store.calendar"
-                :month="selectedDate"
+                v-model:month="selectedDate"
                 :selected-goal="selectedCalendarGoalType"
                 :most-due-reviews="mostDueReviews"
             />

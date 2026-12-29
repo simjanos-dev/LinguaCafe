@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useMoment } from '@composables/useMoment'
 
 import type { CalendarSelectableStatEnum } from '@lctypes/calendar/Calendar'
@@ -14,6 +14,8 @@ type Props = {
 }
 
 const { month, selectedGoal, mostDueReviews } = defineProps<Props>()
+
+const emit = defineEmits(['update:month'])
 
 const moment = useMoment()
 const monthsOfYear = ref<CalendarMonth[]>([])
@@ -78,14 +80,47 @@ const setMonthDays = () => {
     }
 }
 
+const previousYear = () => {
+    emit('update:month', month.clone().subtract(1, 'year'))
+}
+
+const nextYear = () => {
+    emit('update:month', month.clone().add(1, 'year'))
+}
+
+watch(
+    () => month,
+    () => {
+        setMonthDays()
+    }
+)
+
 onMounted(() => {
     setMonthDays()
 })
 </script>
 
 <template>
-    <UCard variant="soft" class="w-full h-[220px]">
+    <UCard variant="soft" class="w-full">
         <template #default>
+            <div class="w-full flex items-center gap-1 mb-2">
+                <UButton
+                    icon="i-lucide-chevron-left"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="Previous year"
+                    @click="previousYear"
+                />
+                <span class="w-14 text-center font-bold text-xl">{{ month.format('YYYY') }}</span>
+                <UButton
+                    icon="i-lucide-chevron-right"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="Next year"
+                    @click="nextYear"
+                />
+            </div>
+
             <div class="w-full flex flex-wrap justify-center">
                 <div class="flex flex-col flex-wrap">
                     <div

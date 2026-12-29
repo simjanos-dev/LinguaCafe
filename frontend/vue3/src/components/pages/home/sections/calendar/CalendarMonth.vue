@@ -13,6 +13,9 @@ type Props = {
 }
 
 const { month, selectedGoal } = defineProps<Props>()
+
+const emit = defineEmits(['update:month'])
+
 const weeksOfMonth = ref<CalendarWeek[]>([])
 const moment = useMoment()
 
@@ -46,6 +49,14 @@ const setMonthDays = () => {
     }
 }
 
+const previousMonth = () => {
+    emit('update:month', month.clone().subtract(1, 'month'))
+}
+
+const nextMonth = () => {
+    emit('update:month', month.clone().add(1, 'month'))
+}
+
 watch(
     () => month,
     () => {
@@ -61,8 +72,22 @@ onMounted(() => {
 <template>
     <div class="w-full bg-elevated/50 rounded-lg p-4">
         <div class="w-full flex flex-wrap">
-            <div class="w-full font-bold text-xl">
-                {{ month.format('Y MMMM') }}
+            <div class="w-full flex items-center gap-1">
+                <UButton
+                    icon="i-lucide-chevron-left"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="Previous month"
+                    @click="previousMonth"
+                />
+                <span class="w-44 text-center font-bold text-xl">{{ month.format('Y MMMM') }}</span>
+                <UButton
+                    icon="i-lucide-chevron-right"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="Next month"
+                    @click="nextMonth"
+                />
             </div>
 
             <div class="w-full flex flex-wrap justify-evenly">
