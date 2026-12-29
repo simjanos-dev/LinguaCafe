@@ -19,7 +19,7 @@ class VocabularyService
         ?int $chapterId,
         ?int $stage,
         ?string $phrases,
-        string $orderBy,
+        ?string $orderBy,
         ?string $translation,
         int $page,
         int $itemsPerPage
@@ -35,8 +35,8 @@ class VocabularyService
             ->get();
 
         $search = (new VocabularySearchQuery())->retrieve(
-            $user->id,
-            $language->name,
+            $user,
+            $language,
             $text,
             $bookId,
             $chapterId,

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, h, onMounted, ref, watch } from 'vue'
 import ContentSpacer from '@components/custom/ContentSpacer.vue'
 import BackendTablePagination from '@components/custom/tables/BackendTablePagination.vue'
+import TableSortHeader from '@components/custom/tables/TableSortHeader.vue'
 import VocabularyService from '@services/vocabulary/VocabularyService'
 import { stageToText } from '@src/helpers/StageHelper'
 import Store from '@store/Store'
 
 import type { TableColumn } from '@nuxt/ui'
+import type { SortingState } from '@tanstack/vue-table'
 import type { Stage } from '@lctypes/InteractiveText/Stage'
 import type { VocabularySearchItem } from '@lctypes/vocabulary/VocabularySearchItem'
 
@@ -20,7 +22,22 @@ const chapter = ref<null | number>(null)
 const stage = ref<null | Stage>(null)
 const translation = ref<null | 'not empty'>(null)
 const phrases = ref<null | 'only words' | 'only phrases'>(null)
-const orderBy = ref<'words' | 'words desc' | 'stage' | 'stage desc'>('words')
+
+// sorting
+const sorting = ref<SortingState>([])
+const orderBy = computed(() => {
+    const sort = sorting.value[0]
+
+    if (!sort) {
+        return null
+    }
+
+    if (sort.id === 'stage') {
+        return sort.desc ? '-stage' : 'stage'
+    }
+
+    return sort.desc ? '-words' : 'words'
+})
 
 // pagination
 const page = ref<number>(1)
@@ -44,7 +61,7 @@ const wordText = (item: VocabularySearchItem): string => {
 const columns: TableColumn<VocabularySearchItem>[] = [
     {
         accessorKey: 'word',
-        header: 'Word',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Word' }),
         cell: ({ row }) => wordText(row.original),
         meta: {
             class: {
@@ -63,7 +80,7 @@ const columns: TableColumn<VocabularySearchItem>[] = [
     },
     {
         accessorKey: 'stage',
-        header: 'Level',
+        header: ({ column }) => h(TableSortHeader, { column, label: 'Level' }),
         cell: ({ row }) => stageToText(row.original.stage),
         meta: {
             class: {
@@ -97,7 +114,11 @@ const columnVisibility = computed(() => ({
     reading: Store.language?.hasReading ?? false,
 }))
 
+let lastRequestId = 0
+
 const loadVocabulary = async () => {
+    const requestId = ++lastRequestId
+
     loading.value = true
     const response = await vocabularyService.getVocabulary(
         text.value,
@@ -110,6 +131,10 @@ const loadVocabulary = async () => {
         page.value,
         itemsPerPage.value
     )
+
+    if (requestId !== lastRequestId) {
+        return
+    }
 
     loading.value = false
 
@@ -147,10 +172,12 @@ onMounted(() => {
     <ContentSpacer class="h-dvh min-h-96">
         <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
             <UTable
+                v-model:sorting="sorting"
                 sticky
                 :data="words"
                 :columns="columns"
                 :column-visibility="columnVisibility"
+                :sorting-options="{ manualSorting: true }"
                 :loading="loading"
                 :ui="{ base: 'table-fixed w-full min-w-xl' }"
             >

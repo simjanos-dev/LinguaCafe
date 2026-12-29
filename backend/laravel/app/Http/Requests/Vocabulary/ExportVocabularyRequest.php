@@ -35,7 +35,7 @@ class ExportVocabularyRequest extends FormRequest
                 'string',
             ],
             'orderBy' => [
-                'required',
+                'nullable',
                 'string',
             ],
             'translation' => [

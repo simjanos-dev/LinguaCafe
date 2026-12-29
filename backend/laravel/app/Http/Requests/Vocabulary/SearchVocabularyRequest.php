@@ -35,7 +35,7 @@ class SearchVocabularyRequest extends FormRequest
                 'string',
             ],
             'orderBy' => [
-                'required',
+                'nullable',
                 'string',
             ],
             'translation' => [

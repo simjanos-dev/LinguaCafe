@@ -2,32 +2,34 @@
 
 namespace App\Queries;
 
+use App\Helpers\Language\LanguageConfig;
 use App\Models\Chapter;
 use App\Models\EncounteredWord;
 use App\Models\Phrase;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 class VocabularySearchQuery
 {
     // TODO: rewrite using proper eloquent functions
-    // TODO: add type hinting to parameters and change userid and language to User and LanguageConfig types
     public function retrieve(
-        $userId,
-        $language,
-        $text,
-        $bookId,
-        $chapterId,
-        $stage,
-        $phrases,
-        $orderBy,
-        $translation): Builder
+        User $user,
+        LanguageConfig $language,
+        ?string $text,
+        ?int $bookId,
+        ?int $chapterId,
+        ?int $stage,
+        ?string $phrases,
+        ?string $orderBy,
+        ?string $translation
+    ): Builder
     {
         $wordsToSkip = config('linguacafe.words_to_skip');
 
         // get words and phrases
         // from filtered chapters
-        $filteredChapters = Chapter::where('user_id', $userId)->where('language', $language);
+        $filteredChapters = Chapter::where('user_id', $user->id)->where('language', $language->name);
         $filteredWords = [];
         $filteredPhraseIds = [];
         if (!is_null($bookId)) {
@@ -42,7 +44,7 @@ class VocabularySearchQuery
 
         if (!is_null($bookId)) {
             foreach ($filteredChapters as $filteredChapter) {
-                $chapter = Chapter::where('user_id', $userId)
+                $chapter = Chapter::where('user_id', $user->id)
                     ->where('id', $filteredChapter->id)
                     ->first();
 
@@ -69,8 +71,8 @@ class VocabularySearchQuery
         }
 
         // search for words and apply filters
-        $wordSearch = EncounteredWord::select('id', 'lemma', 'word', DB::raw("'' AS words_searchable"), 'reading', 'lemma_reading', 'stage', 'translation', 'read_count', 'lookup_count', 'added_to_srs', DB::raw("'word' AS type"))->where('user_id', $userId)
-            ->where('language', $language)
+        $wordSearch = EncounteredWord::select('id', 'lemma', 'word', DB::raw("'' AS words_searchable"), 'reading', 'lemma_reading', 'stage', 'translation', 'read_count', 'lookup_count', 'added_to_srs', DB::raw("'word' AS type"))->where('user_id', $user->id)
+            ->where('language', $language->name)
             ->whereNotIn('word', $wordsToSkip);
 
         if (!is_null($text)) {
@@ -94,8 +96,8 @@ class VocabularySearchQuery
 
         // search for phrases and apply filters
         $phraseSearch = Phrase::select('id', DB::raw("'' AS lemma"), 'words as word', 'words_searchable', 'reading', DB::raw("'' AS lemma_reading"), 'stage', 'translation', DB::raw('-1 AS read_count'), DB::raw('-1 AS lookup_count'), 'added_to_srs', DB::raw("'phrase' AS type"))
-            ->where('user_id', $userId)
-            ->where('language', $language);
+            ->where('user_id', $user->id)
+            ->where('language', $language->name);
 
         if (!is_null($text)) {
             $phraseSearch = $phraseSearch->where(function ($query) use ($text) {
@@ -128,7 +130,7 @@ class VocabularySearchQuery
             $search = $search->orderBy('word');
         }
 
-        if ($orderBy == 'words desc') {
+        if ($orderBy == '-words') {
             $search = $search->orderBy('word', 'desc');
         }
 
@@ -136,7 +138,7 @@ class VocabularySearchQuery
             $search = $search->orderBy('stage');
         }
 
-        if ($orderBy == 'stage desc') {
+        if ($orderBy == '-stage') {
             $search = $search->orderBy('stage', 'desc');
         }
 

@@ -26,8 +26,8 @@ class VocabularyImportExportService
         $fields
     ): Writer {
         $words = (new VocabularySearchQuery())->retrieve(
-            $user->id,
-            $language->name,
+            $user,
+            $language,
             $text,
             $bookId,
             $chapterId,

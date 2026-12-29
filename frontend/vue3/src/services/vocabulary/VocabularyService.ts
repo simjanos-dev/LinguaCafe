@@ -20,7 +20,7 @@ export default class VocabularyService {
         stage: null | Stage,
         translation: null | 'not empty',
         phrases: null | 'only words' | 'only phrases',
-        orderBy: 'words' | 'words desc' | 'stage' | 'stage desc',
+        orderBy: null | 'words' | '-words' | 'stage' | '-stage',
         page: number,
         itemsPerPage: number
     ): Promise<ApiCallResult<VocabularySearchResult>> {
