@@ -71,7 +71,7 @@ class VocabularySearchQuery
         }
 
         // search for words and apply filters
-        $wordSearch = EncounteredWord::select('id', 'lemma', 'word', DB::raw("'' AS words_searchable"), 'reading', 'lemma_reading', 'stage', 'translation', 'read_count', 'lookup_count', 'added_to_srs', DB::raw("'word' AS type"))->where('user_id', $user->id)
+        $wordSearch = EncounteredWord::select('id', 'lemma', 'word', 'word AS words_searchable', 'reading', 'lemma_reading', 'stage', 'translation', 'read_count', 'lookup_count', 'added_to_srs', DB::raw("'word' AS type"))->where('user_id', $user->id)
             ->where('language', $language->name)
             ->whereNotIn('word', $wordsToSkip);
 
@@ -127,11 +127,11 @@ class VocabularySearchQuery
         }
 
         if ($orderBy == 'words') {
-            $search = $search->orderBy('word');
+            $search = $search->orderBy('words_searchable');
         }
 
         if ($orderBy == '-words') {
-            $search = $search->orderBy('word', 'desc');
+            $search = $search->orderBy('words_searchable', 'desc');
         }
 
         if ($orderBy == 'stage') {

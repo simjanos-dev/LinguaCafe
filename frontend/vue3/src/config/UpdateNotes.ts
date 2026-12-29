@@ -9,6 +9,7 @@ const updateNotes: UpdateNote[] = [
         newFeatures: [],
         bugFixes: [
             'Importing a dictionary into an already existing dictionary table created a duplicate dictionary.',
+            "Sorting by words didn't work correctly with phrases on the vocabulary page.",
         ],
         otherChanges: [],
     },
