@@ -54,6 +54,7 @@ const activeTab = ref<string>('users')
             <Dictionaries v-else-if="activeTab === 'dictionaries'" />
             <Fonts v-else-if="activeTab === 'fonts'" />
             <ApiSettings v-else-if="activeTab === 'api'" />
+            <ReviewSettings v-else-if="activeTab === 'reviews'" />
         </div>
     </ContentSpacer>
 </template>
