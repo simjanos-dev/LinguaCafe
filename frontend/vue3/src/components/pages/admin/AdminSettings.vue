@@ -55,6 +55,7 @@ const activeTab = ref<string>('users')
             <Fonts v-else-if="activeTab === 'fonts'" />
             <ApiSettings v-else-if="activeTab === 'api'" />
             <ReviewSettings v-else-if="activeTab === 'reviews'" />
+            <BackupSettings v-else-if="activeTab === 'backup'" />
         </div>
     </ContentSpacer>
 </template>

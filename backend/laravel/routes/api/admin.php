@@ -5,8 +5,11 @@ use App\Http\Controllers\Dictionaries\DictionaryImportController;
 use App\Http\Controllers\Fonts\FontTypeController;
 use App\Http\Controllers\Languages\LanguageController;
 use App\Http\Controllers\Settings\GlobalSettingsController;
+use App\Http\Controllers\System\BackupController;
 use App\Http\Controllers\Users\UserController;
 use Illuminate\Support\Facades\Route;
+
+Route::post('/backups', [BackupController::class, 'store']);
 
 Route::prefix('/dictionaries')->group(function () {
     // not used since 0.1 release, left it here if needed in future
