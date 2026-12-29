@@ -182,13 +182,16 @@ onMounted(() => {
                 <PageSectionTitle title="Vocabulary" />
                 <div class="w-full bg-elevated/50 rounded-lg p-4 mt-4">
                     <form @submit.prevent="applySearch">
-                        <UFieldGroup class="w-full">
+                        <UFieldGroup
+                            class="w-full rounded-full outline-primary/25 has-[input:focus-visible]:outline-3"
+                        >
                             <UInput
                                 v-model="searchTerm"
                                 class="w-full"
                                 variant="subtle"
                                 placeholder="Search..."
                                 aria-label="Search"
+                                :ui="{ base: 'focus-visible:outline-0' }"
                             />
                             <UButton
                                 type="submit"
