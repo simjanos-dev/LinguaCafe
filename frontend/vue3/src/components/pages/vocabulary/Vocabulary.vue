@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, h, onMounted, ref, watch } from 'vue'
 import ContentSpacer from '@components/custom/ContentSpacer.vue'
+import PageSectionTitle from '@components/custom/PageSectionTitle.vue'
 import BackendTablePagination from '@components/custom/tables/BackendTablePagination.vue'
 import TableSortHeader from '@components/custom/tables/TableSortHeader.vue'
 import VocabularyService from '@services/vocabulary/VocabularyService'
@@ -16,6 +17,7 @@ const vocabularyService = new VocabularyService()
 const toastService = useToast()
 
 // filters
+const searchTerm = ref<string>('')
 const text = ref<null | string>(null)
 const book = ref<null | number>(null)
 const chapter = ref<null | number>(null)
@@ -154,6 +156,10 @@ const loadVocabulary = async () => {
     wordCount.value = response.data.wordCount
 }
 
+const applySearch = () => {
+    text.value = searchTerm.value || null
+}
+
 const goToFirstPage = () => {
     page.value = 1
 }
@@ -170,36 +176,64 @@ onMounted(() => {
 
 <template>
     <ContentSpacer class="h-dvh min-h-96">
-        <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
-            <UTable
-                v-model:sorting="sorting"
-                sticky
-                :data="words"
-                :columns="columns"
-                :column-visibility="columnVisibility"
-                :sorting-options="{ manualSorting: true }"
-                :loading="loading"
-                :ui="{ base: 'table-fixed w-full min-w-xl' }"
-            >
-                <template #options-cell>
-                    <UButton
-                        icon="i-lucide-pen"
-                        size="md"
-                        color="primary"
-                        variant="ghost"
-                        aria-label="Edit"
-                        :disabled="loading"
-                    />
-                </template>
-            </UTable>
+        <div class="w-full h-full flex flex-col gap-4">
+            <!-- Header -->
+            <div>
+                <PageSectionTitle title="Vocabulary" />
+                <div class="w-full bg-elevated/50 rounded-lg p-4 mt-4">
+                    <form @submit.prevent="applySearch">
+                        <UFieldGroup class="w-full">
+                            <UInput
+                                v-model="searchTerm"
+                                class="w-full"
+                                variant="subtle"
+                                placeholder="Search..."
+                                aria-label="Search"
+                            />
+                            <UButton
+                                type="submit"
+                                icon="i-lucide-search"
+                                color="primary"
+                                label="Search"
+                            />
+                        </UFieldGroup>
+                    </form>
+                </div>
+            </div>
 
-            <BackendTablePagination
-                v-model:page="page"
-                v-model:items-per-page="itemsPerPage"
-                class="mt-4"
-                :total="wordCount"
-                :loading="loading"
-            />
+            <!-- Table -->
+            <div class="w-full min-h-0 flex flex-col bg-elevated/50 rounded-lg p-4">
+                <UTable
+                    v-model:sorting="sorting"
+                    sticky
+                    :data="words"
+                    :columns="columns"
+                    :column-visibility="columnVisibility"
+                    :sorting-options="{ manualSorting: true }"
+                    :loading="loading"
+                    :ui="{ base: 'table-fixed w-full min-w-xl' }"
+                >
+                    <template #options-cell>
+                        <UButton
+                            icon="i-lucide-pen"
+                            size="md"
+                            color="primary"
+                            variant="ghost"
+                            aria-label="Edit"
+                            :disabled="loading"
+                        />
+                    </template>
+                </UTable>
+
+                <!-- Pagination -->
+                <BackendTablePagination
+                    v-model:page="page"
+                    v-model:items-per-page="itemsPerPage"
+                    class="mt-4"
+                    :total="wordCount"
+                    :loading="loading"
+                />
+            </div>
         </div>
     </ContentSpacer>
 </template>
