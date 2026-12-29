@@ -15,23 +15,23 @@ class SearchVocabularyRequest extends FormRequest
     {
         return [
             'text' => [
-                'required',
+                'nullable',
                 'string',
             ],
             'book' => [
-                'required',
+                'nullable',
                 'numeric',
             ],
             'chapter' => [
-                'required',
+                'nullable',
                 'numeric',
             ],
             'stage' => [
-                'required',
+                'nullable',
                 'numeric',
             ],
             'phrases' => [
-                'required',
+                'nullable',
                 'string',
             ],
             'orderBy' => [
@@ -39,7 +39,7 @@ class SearchVocabularyRequest extends FormRequest
                 'string',
             ],
             'translation' => [
-                'required',
+                'nullable',
                 'string',
             ],
             'page' => [

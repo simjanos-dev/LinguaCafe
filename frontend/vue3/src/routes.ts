@@ -7,6 +7,7 @@ import UpdateHistory from '@components/pages/home/updates/UpdateHistory.vue'
 import UpdateNote from '@components/pages/home/updates/UpdateNote.vue'
 import UserSettings from '@components/pages/settings/UserSettings.vue'
 import AdminSettings from '@components/pages/admin/AdminSettings.vue'
+import Vocabulary from '@components/pages/vocabulary/Vocabulary.vue'
 
 export const routes: RouteRecordRaw[] = [
     {
@@ -33,6 +34,11 @@ export const routes: RouteRecordRaw[] = [
         path: '/login',
         name: 'Login',
         component: Login,
+    },
+    {
+        path: '/vocabulary',
+        name: 'Vocabulary',
+        component: Vocabulary,
     },
     {
         path: '/settings',

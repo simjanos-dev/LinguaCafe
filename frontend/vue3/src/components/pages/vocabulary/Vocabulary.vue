@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import ContentSpacer from '@components/custom/ContentSpacer.vue'
+import VocabularyService from '@services/vocabulary/VocabularyService'
+import { stageToText } from '@src/helpers/StageHelper'
+import Store from '@store/Store'
+
+import type { TableColumn } from '@nuxt/ui'
+import type { Stage } from '@lctypes/InteractiveText/Stage'
+import type { VocabularySearchItem } from '@lctypes/vocabulary/VocabularySearchItem'
+
+const vocabularyService = new VocabularyService()
+const toastService = useToast()
+
+// filters
+const text = ref<null | string>(null)
+const book = ref<null | number>(null)
+const chapter = ref<null | number>(null)
+const stage = ref<null | Stage>(null)
+const translation = ref<null | 'not empty'>(null)
+const phrases = ref<null | 'only words' | 'only phrases'>(null)
+const orderBy = ref<'words' | 'words desc' | 'stage' | 'stage desc'>('words')
+const page = ref<number>(1)
+
+// table
+const loading = ref<boolean>(false)
+const words = ref<VocabularySearchItem[]>([])
+
+const wordText = (item: VocabularySearchItem): string => {
+    if (item.type === 'word') {
+        return item.word
+    }
+
+    const wordSeparator = Store.language?.wordsSeparatedBySpaces ? ' ' : ''
+
+    return JSON.parse(item.word).join(wordSeparator)
+}
+
+const columns: TableColumn<VocabularySearchItem>[] = [
+    {
+        accessorKey: 'word',
+        header: 'Word',
+        cell: ({ row }) => wordText(row.original),
+        meta: {
+            class: {
+                td: 'whitespace-normal break-words',
+            },
+        },
+    },
+    {
+        accessorKey: 'reading',
+        header: 'Reading',
+        meta: {
+            class: {
+                td: 'whitespace-normal break-words',
+            },
+        },
+    },
+    {
+        accessorKey: 'stage',
+        header: 'Level',
+        cell: ({ row }) => stageToText(row.original.stage),
+        meta: {
+            class: {
+                th: 'text-center',
+                td: 'text-center',
+            },
+        },
+    },
+    {
+        accessorKey: 'translation',
+        header: 'Definitions',
+        meta: {
+            class: {
+                td: 'whitespace-normal break-words',
+            },
+        },
+    },
+    {
+        id: 'options',
+        header: 'Options',
+        meta: {
+            class: {
+                th: 'w-24 text-center',
+                td: 'text-center',
+            },
+        },
+    },
+]
+
+const columnVisibility = computed(() => ({
+    reading: Store.language?.hasReading ?? false,
+}))
+
+const loadVocabulary = async () => {
+    loading.value = true
+    const response = await vocabularyService.getVocabulary(
+        text.value,
+        book.value,
+        chapter.value,
+        stage.value,
+        translation.value,
+        phrases.value,
+        orderBy.value,
+        page.value
+    )
+
+    loading.value = false
+
+    if (!response.ok || !response.data) {
+        toastService.add({
+            title: 'Error',
+            description: 'An error has occurred while loading the vocabulary.',
+            icon: 'i-lucide-triangle-alert',
+            color: 'error',
+            duration: 10000,
+        })
+
+        return
+    }
+
+    words.value = response.data.words
+}
+
+onMounted(() => {
+    loadVocabulary()
+})
+</script>
+
+<template>
+    <ContentSpacer class="h-dvh min-h-96">
+        <div class="w-full max-h-full flex flex-col bg-elevated/50 rounded-lg p-4">
+            <UTable
+                sticky
+                :data="words"
+                :columns="columns"
+                :column-visibility="columnVisibility"
+                :loading="loading"
+                :ui="{ base: 'table-fixed w-full min-w-xl' }"
+            >
+                <template #options-cell>
+                    <UButton
+                        icon="i-lucide-pen"
+                        size="md"
+                        color="primary"
+                        variant="ghost"
+                        aria-label="Edit"
+                        :disabled="loading"
+                    />
+                </template>
+            </UTable>
+        </div>
+    </ContentSpacer>
+</template>

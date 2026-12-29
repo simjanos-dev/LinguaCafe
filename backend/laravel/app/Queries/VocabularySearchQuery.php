@@ -30,17 +30,17 @@ class VocabularySearchQuery
         $filteredChapters = Chapter::where('user_id', $userId)->where('language', $language);
         $filteredWords = [];
         $filteredPhraseIds = [];
-        if ($bookId !== -1) {
+        if (!is_null($bookId)) {
             $filteredChapters = $filteredChapters->where('book_id', $bookId);
         }
 
-        if ($chapterId !== -1) {
+        if (!is_null($chapterId)) {
             $filteredChapters = $filteredChapters->where('id', $chapterId);
         }
 
         $filteredChapters = $filteredChapters->get();
 
-        if ($bookId !== -1) {
+        if (!is_null($bookId)) {
             foreach ($filteredChapters as $filteredChapter) {
                 $chapter = Chapter::where('user_id', $userId)
                     ->where('id', $filteredChapter->id)
@@ -73,18 +73,18 @@ class VocabularySearchQuery
             ->where('language', $language)
             ->whereNotIn('word', $wordsToSkip);
 
-        if ($text !== 'anytext') {
+        if (!is_null($text)) {
             $wordSearch = $wordSearch->where(function ($query) use ($text) {
                 $query->orWhere('word', 'like', '%' . $text . '%')
                     ->orWhere('reading', 'like', '%' . $text . '%');
             });
         }
 
-        if ($bookId !== -1) {
+        if (!is_null($bookId)) {
             $wordSearch->whereIn('word', $filteredWords);
         }
 
-        if ($stage !== -999) {
+        if (!is_null($stage)) {
             $wordSearch = $wordSearch->where('stage', $stage);
         }
 
@@ -97,18 +97,18 @@ class VocabularySearchQuery
             ->where('user_id', $userId)
             ->where('language', $language);
 
-        if ($text !== 'anytext') {
+        if (!is_null($text)) {
             $phraseSearch = $phraseSearch->where(function ($query) use ($text) {
                 $query->orWhere('words_searchable', 'like', '%' . $text . '%')
                     ->orWhere('reading', 'like', '%' . $text . '%');
             });
         }
 
-        if ($bookId !== -1) {
+        if (!is_null($bookId)) {
             $phraseSearch->whereIn('id', $filteredPhraseIds);
         }
 
-        if ($stage !== -999) {
+        if (!is_null($stage)) {
             $phraseSearch = $phraseSearch->where('stage', $stage);
         }
 

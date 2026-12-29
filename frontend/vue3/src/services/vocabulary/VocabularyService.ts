@@ -1,0 +1,47 @@
+import axios from 'axios'
+import ApiCallService from '@services/ApiCallService'
+
+import type { ApiCallResult } from '@lctypes/apicall/ApiCallResult'
+import type { LaravelResource } from '@lctypes/apicall/LaravelResource'
+import type { Stage } from '@lctypes/InteractiveText/Stage'
+import type { VocabularySearchResult } from '@lctypes/vocabulary/VocabularySearchResult'
+
+export default class VocabularyService {
+    apiCallService: ApiCallService
+
+    constructor() {
+        this.apiCallService = new ApiCallService()
+    }
+
+    async getVocabulary(
+        text: null | string,
+        book: null | number,
+        chapter: null | number,
+        stage: null | Stage,
+        translation: null | 'not empty',
+        phrases: null | 'only words' | 'only phrases',
+        orderBy: 'words' | 'words desc' | 'stage' | 'stage desc',
+        page: number
+    ): Promise<ApiCallResult<VocabularySearchResult>> {
+        try {
+            const response = await axios<LaravelResource<VocabularySearchResult>>({
+                method: 'POST',
+                url: '/api/vocabulary/search',
+                data: { text, book, chapter, stage, translation, phrases, orderBy, page },
+            })
+
+            return {
+                ok: true,
+                data: response.data.data,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
+}

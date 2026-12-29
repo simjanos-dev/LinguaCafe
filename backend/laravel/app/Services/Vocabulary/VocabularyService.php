@@ -21,13 +21,13 @@ class VocabularyService
     public function searchVocabulary(
         User $user,
         LanguageConfig $language,
-        string $text,
-        int $bookId,
-        int $chapterId,
-        int $stage,
-        string $phrases,
+        ?string $text,
+        ?int $bookId,
+        ?int $chapterId,
+        ?int $stage,
+        ?string $phrases,
         string $orderBy,
-        string $translation,
+        ?string $translation,
         int $page
     ): VocabularySearchResultData {
         // get books and chapters
@@ -52,19 +52,15 @@ class VocabularyService
             $translation
         );
 
-        $data = new \stdClass();
-        $data->wordCount = $search->count();
-        $data->words = $search->skip(($page - 1) * $this->itemsPerPage)->take($this->itemsPerPage)->get();
-        $data->books = $books;
-        $data->pageCount = ceil($data->wordCount / $this->itemsPerPage);
-        $data->currentPage = $page;
-        $data->languageSpaces = $language->hasSpaces();
+        $wordCount = $search->count();
+        $pageCount = ceil($wordCount / $this->itemsPerPage);
+        $words = $search->skip(($page - 1) * $this->itemsPerPage)->take($this->itemsPerPage)->get();
 
         return new VocabularySearchResultData(
-            wordCount: $data->wordCount = $search->count(),
-            words: $search->skip(($page - 1) * $this->itemsPerPage)->take($this->itemsPerPage)->get(),
+            wordCount: $wordCount,
+            words: $words,
             books: $books,
-            pageCount: ceil($data->wordCount / $this->itemsPerPage),
+            pageCount: $pageCount,
             currentPage: $page,
             languageSpaces: $language->hasSpaces(),
         );
