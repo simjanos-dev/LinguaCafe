@@ -127,6 +127,8 @@
 </template>
 
 <script>
+import { validatePassword } from './../../helper.js'
+
 export default {
     props: {
         userCount: Number,
@@ -143,13 +145,7 @@ export default {
             loading: false,
 
             rules: {
-                password: value => {
-                    if (value.length < 1) {
-                        return 'Invalid password.'
-                    }
-
-                    return true
-                },
+                password: value => validatePassword(value, { allowLegacy: true }),
                 email: value => {
                     const pattern =
                         /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/

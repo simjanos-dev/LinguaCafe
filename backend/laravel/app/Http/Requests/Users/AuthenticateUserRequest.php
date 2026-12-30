@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Users;
 
+use App\Rules\PasswordByteLimit;
 use Illuminate\Foundation\Http\FormRequest;
 
 class AuthenticateUserRequest extends FormRequest
@@ -22,7 +23,7 @@ class AuthenticateUserRequest extends FormRequest
                 'required',
                 'string',
                 'min:8',
-                'max:32',
+                new PasswordByteLimit(allowLegacy: true),
             ],
         ];
     }

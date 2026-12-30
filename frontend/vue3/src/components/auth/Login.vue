@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, reactive } from 'vue'
 import * as zod from 'zod'
+import { loginPasswordSchema } from '@services/users/PasswordSchema'
 import UserService from '@src/services/users/AuthService'
 import FormResponseErrorAlert from '@components/custom/FormResponseErrorAlert.vue'
 import CreateFirstUserBox from '@components/auth/CreateFirstUserBox.vue'
@@ -13,10 +14,7 @@ const userService = new UserService()
 const loginErrors = ref<FormError[]>([])
 const loginFormSchema = zod.object({
     email: zod.email('Invalid email'),
-    password: zod
-        .string('Password is required')
-        .min(8, 'Must be between 8 and 32 characters.')
-        .max(32, 'Must be between 8 and 32 characters.'),
+    password: loginPasswordSchema,
     remember: zod.boolean(),
 })
 

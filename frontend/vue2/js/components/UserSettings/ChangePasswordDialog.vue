@@ -22,7 +22,6 @@
                             dense
                             rounded
                             placeholder="Password"
-                            maxlength="32"
                             style="overflow: hidden"
                             :rules="[rules.password]"
                             :disabled="saving"
@@ -38,7 +37,6 @@
                             dense
                             rounded
                             placeholder="Confirm password"
-                            maxlength="32"
                             :rules="[rules.passwordMatch]"
                             :disabled="saving"
                             @keyup.enter="save"
@@ -90,6 +88,8 @@
 </template>
 
 <script>
+import { validatePassword } from './../../helper.js'
+
 export default {
     props: {
         value: Boolean,
@@ -104,13 +104,7 @@ export default {
             saveResult: '',
 
             rules: {
-                password: value => {
-                    if (value.length < 8 || value.length > 32) {
-                        return 'Password must be between 8 and 32 characters.'
-                    }
-
-                    return true
-                },
+                password: validatePassword,
                 passwordMatch: value => {
                     return (
                         value == this.password ||
