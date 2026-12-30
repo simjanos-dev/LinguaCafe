@@ -4,8 +4,10 @@ import ContentSpacer from '@components/custom/ContentSpacer.vue'
 import PageSectionTitle from '@components/custom/PageSectionTitle.vue'
 import BackendTablePagination from '@components/custom/tables/BackendTablePagination.vue'
 import TableSortHeader from '@components/custom/tables/TableSortHeader.vue'
+import EditVocabularyPopup from '@components/popups/vocabulary/EditVocabularyPopup.vue'
 import VocabularyService from '@services/vocabulary/VocabularyService'
 import { stageToText } from '@src/helpers/StageHelper'
+import { vocabularyItemToText } from '@src/helpers/VocabularyHelper'
 import Store from '@store/Store'
 
 import type { TableColumn } from '@nuxt/ui'
@@ -114,21 +116,11 @@ const wordCount = ref<number>(0)
 const loading = ref<boolean>(false)
 const words = ref<VocabularySearchItem[]>([])
 
-const wordText = (item: VocabularySearchItem): string => {
-    if (item.type === 'word') {
-        return item.word
-    }
-
-    const wordSeparator = Store.language?.wordsSeparatedBySpaces ? ' ' : ''
-
-    return JSON.parse(item.word).join(wordSeparator)
-}
-
 const columns: TableColumn<VocabularySearchItem>[] = [
     {
         accessorKey: 'word',
         header: ({ column }) => h(TableSortHeader, { column, label: 'Word' }),
-        cell: ({ row }) => wordText(row.original),
+        cell: ({ row }) => vocabularyItemToText(row.original),
         meta: {
             class: {
                 td: 'whitespace-normal break-words',
@@ -238,6 +230,15 @@ const loadVocabulary = async () => {
     wordCount.value = response.data.wordCount
 }
 
+// edit popup
+const editPopup = ref<boolean>(false)
+const editedItem = ref<null | VocabularySearchItem>(null)
+
+const openEditPopup = (item: VocabularySearchItem) => {
+    editedItem.value = item
+    editPopup.value = true
+}
+
 const applySearch = () => {
     text.value = searchTerm.value || null
 }
@@ -264,6 +265,8 @@ onMounted(() => {
 
 <template>
     <ContentSpacer class="h-dvh min-h-96">
+        <EditVocabularyPopup v-model="editPopup" :item="editedItem" @updated="loadVocabulary" />
+
         <div class="w-full h-full flex flex-col gap-4">
             <!-- Header -->
             <div>
@@ -372,7 +375,7 @@ onMounted(() => {
                     :loading="loading"
                     :ui="{ base: 'table-fixed w-full min-w-xl' }"
                 >
-                    <template #options-cell>
+                    <template #options-cell="{ row }">
                         <UButton
                             icon="i-lucide-pen"
                             size="md"
@@ -380,6 +383,7 @@ onMounted(() => {
                             variant="ghost"
                             aria-label="Edit"
                             :disabled="loading"
+                            @click="openEditPopup(row.original)"
                         />
                     </template>
                 </UTable>
