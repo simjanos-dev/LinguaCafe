@@ -11,6 +11,7 @@ import Store from '@store/Store'
 import type { TableColumn } from '@nuxt/ui'
 import type { SortingState } from '@tanstack/vue-table'
 import type { Stage } from '@lctypes/InteractiveText/Stage'
+import type { VocabularySearchBook } from '@lctypes/vocabulary/VocabularySearchBook'
 import type { VocabularySearchItem } from '@lctypes/vocabulary/VocabularySearchItem'
 
 const vocabularyService = new VocabularyService()
@@ -24,6 +25,61 @@ const chapter = ref<null | number>(null)
 const stage = ref<null | Stage>(null)
 const translation = ref<null | 'not empty'>(null)
 const phrases = ref<null | 'only words' | 'only phrases'>(null)
+
+// filter options
+const books = ref<VocabularySearchBook[]>([])
+
+const stages: Stage[] = [2, 1, 0, -1, -2, -3, -4, -5, -6, -7]
+const stageItems = [
+    { label: 'Any', value: null },
+    ...stages.map(value => ({ label: stageToText(value), value })),
+]
+
+const bookItems = computed(() => [
+    { label: 'Any', value: null },
+    ...books.value.map(({ id, name }) => ({ label: name, value: id })),
+])
+
+const chapterItems = computed(() => {
+    const chapters = books.value.find(({ id }) => id === book.value)?.chapters ?? []
+
+    return [
+        { label: 'Any', value: null },
+        ...chapters.map(({ id, name }) => ({ label: name, value: id })),
+    ]
+})
+
+const translationItems = [
+    { label: 'Any', value: null },
+    { label: 'Not empty', value: 'not empty' as const },
+]
+
+const phrasesItems = [
+    { label: 'Both', value: null },
+    { label: 'Only words', value: 'only words' as const },
+    { label: 'Only phrases', value: 'only phrases' as const },
+]
+
+const activeFilters = computed(() => {
+    const dropdownFilters = [
+        { name: 'Level', selected: stage, items: stageItems },
+        { name: 'Book', selected: book, items: bookItems.value },
+        { name: 'Chapter', selected: chapter, items: chapterItems.value },
+        { name: 'Translation', selected: translation, items: translationItems },
+        { name: 'Phrases', selected: phrases, items: phrasesItems },
+    ]
+
+    const filterLabels = dropdownFilters.map(({ name, selected, items }) => {
+        const selectedItem = items.find(({ value }) => value === selected.value)
+
+        return {
+            label: name + ': ' + selectedItem?.label,
+            selected,
+        }
+    })
+
+    return filterLabels.filter(({ selected }) => selected.value !== null)
+})
 
 // sorting
 const sorting = ref<SortingState>([])
@@ -162,6 +218,7 @@ const loadVocabulary = async () => {
 
     words.value = response.data.words
     wordCount.value = response.data.wordCount
+    books.value = response.data.books
 }
 
 const applySearch = () => {
@@ -172,8 +229,13 @@ const goToFirstPage = () => {
     page.value = 1
 }
 
+const resetChapter = () => {
+    chapter.value = null
+}
+
 const filters = [text, book, chapter, stage, translation, phrases, orderBy]
 
+watch(book, resetChapter)
 watch([...filters, itemsPerPage], goToFirstPage)
 watch([...filters, itemsPerPage, page], loadVocabulary)
 
@@ -206,14 +268,82 @@ onMounted(() => {
                                 icon="i-lucide-search"
                                 color="primary"
                                 label="Search"
+                                :disabled="loading"
                             />
                         </UFieldGroup>
                     </form>
+
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mt-4">
+                        <USelect
+                            v-model="stage"
+                            class="w-full sm:w-36"
+                            variant="subtle"
+                            :items="stageItems"
+                            :disabled="loading"
+                        >
+                            Level
+                        </USelect>
+                        <USelect
+                            v-if="books.length"
+                            v-model="book"
+                            class="w-full sm:w-36"
+                            variant="subtle"
+                            :items="bookItems"
+                            :disabled="loading"
+                        >
+                            Book
+                        </USelect>
+                        <USelect
+                            v-if="book !== null"
+                            v-model="chapter"
+                            class="w-full sm:w-36"
+                            variant="subtle"
+                            :items="chapterItems"
+                            :disabled="loading"
+                        >
+                            Chapter
+                        </USelect>
+                        <USelect
+                            v-model="translation"
+                            class="w-full sm:w-36"
+                            variant="subtle"
+                            :items="translationItems"
+                            :disabled="loading"
+                        >
+                            Translation
+                        </USelect>
+                        <USelect
+                            v-model="phrases"
+                            class="w-full sm:w-36"
+                            variant="subtle"
+                            :items="phrasesItems"
+                            :disabled="loading"
+                        >
+                            Phrases
+                        </USelect>
+                    </div>
                 </div>
             </div>
 
             <!-- Table -->
             <div class="w-full min-h-0 flex flex-col bg-elevated/50 rounded-lg p-4">
+                <div v-if="activeFilters.length" class="flex flex-wrap items-center gap-2 mb-2">
+                    <UBadge
+                        v-for="filter in activeFilters"
+                        :key="filter.label"
+                        as="button"
+                        type="button"
+                        class="max-w-full"
+                        size="lg"
+                        variant="clickable"
+                        trailing-icon="i-lucide-x"
+                        :label="filter.label"
+                        :aria-label="'Remove filter ' + filter.label"
+                        :disabled="loading"
+                        @click="filter.selected.value = null"
+                    />
+                </div>
+
                 <UTable
                     v-model:sorting="sorting"
                     sticky
