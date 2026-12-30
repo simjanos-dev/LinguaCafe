@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, reactive } from 'vue'
 import * as zod from 'zod'
+import { newPasswordSchema } from '@services/users/PasswordSchema'
 import UserService from '@services/users/UserService'
 
 import type { FormError } from '@nuxt/ui'
@@ -31,10 +32,7 @@ const createUserFormSchema = zod
             .min(4, 'Name must be at least 4 characters')
             .max(255, 'Name must be below 255 characters'),
         email: zod.email('Invalid email'),
-        password: zod
-            .string('Password is required')
-            .min(8, 'Must be between 8 and 32 characters.')
-            .max(32, 'Must be between 8 and 32 characters.'),
+        password: newPasswordSchema,
         passwordConfirmation: zod.string('Password is required'),
         isAdmin: zod.boolean(),
     })

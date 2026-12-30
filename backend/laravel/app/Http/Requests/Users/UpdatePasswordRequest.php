@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Users;
 
+use App\Rules\PasswordByteLimit;
 use Illuminate\Foundation\Http\FormRequest;
 
 class UpdatePasswordRequest extends FormRequest
@@ -29,7 +30,7 @@ class UpdatePasswordRequest extends FormRequest
                 'string',
                 'confirmed',
                 'min:8',
-                'max:32',
+                new PasswordByteLimit(),
             ],
             'password_confirmation' => [
                 'required',
