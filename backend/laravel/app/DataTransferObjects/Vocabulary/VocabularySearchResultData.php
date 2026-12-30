@@ -9,7 +9,6 @@ class VocabularySearchResultData
     public function __construct(
         public int $wordCount,
         public Collection $words,
-        public Collection $books,
         public int $pageCount,
         public int $currentPage,
         public bool $languageSpaces

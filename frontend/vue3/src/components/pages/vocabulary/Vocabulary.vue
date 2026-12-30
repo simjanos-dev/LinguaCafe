@@ -180,6 +180,24 @@ const columnVisibility = computed(() => ({
     reading: Store.language?.hasReading ?? false,
 }))
 
+const loadBooks = async () => {
+    const response = await vocabularyService.getBooks()
+
+    if (!response.ok || !response.data) {
+        toastService.add({
+            title: 'Error',
+            description: 'An error has occurred while loading the books.',
+            icon: 'i-lucide-triangle-alert',
+            color: 'error',
+            duration: 10000,
+        })
+
+        return
+    }
+
+    books.value = response.data
+}
+
 let lastRequestId = 0
 
 const loadVocabulary = async () => {
@@ -218,7 +236,6 @@ const loadVocabulary = async () => {
 
     words.value = response.data.words
     wordCount.value = response.data.wordCount
-    books.value = response.data.books
 }
 
 const applySearch = () => {
@@ -240,6 +257,7 @@ watch([...filters, itemsPerPage], goToFirstPage)
 watch([...filters, itemsPerPage, page], loadVocabulary)
 
 onMounted(() => {
+    loadBooks()
     loadVocabulary()
 })
 </script>

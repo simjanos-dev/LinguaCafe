@@ -9,6 +9,7 @@ use App\Http\Controllers\Vocabulary\VocabularyWordController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/search', [VocabularyController::class, 'index']);
+Route::get('/books', [VocabularyController::class, 'books']);
 
 Route::prefix('/words')->group(function () {
     Route::get('/{word}', [VocabularyWordController::class, 'show']);

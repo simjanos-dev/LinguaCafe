@@ -40,4 +40,18 @@ class VocabularyController extends Controller
             'data' => $searchResults,
         ]);
     }
+
+    public function books()
+    {
+        $user = Auth::user();
+
+        $books = $this->vocabularyService->getBooks(
+            $user,
+            LanguageConfig::load($user->selected_language)
+        );
+
+        return response()->json([
+            'data' => $books,
+        ]);
+    }
 }

@@ -8,9 +8,23 @@ use App\Helpers\Language\LanguageConfig;
 use App\Models\Book;
 use App\Models\User;
 use App\Queries\VocabularySearchQuery;
+use Illuminate\Support\Collection;
 
 class VocabularyService
 {
+    public function getBooks(User $user, LanguageConfig $language): Collection
+    {
+        return Book::query()
+            ->select(['id', 'name'])
+            ->where('user_id', $user->id)
+            ->where('language', $language->name)
+            ->with('chapters', function ($query) {
+                $query->select(['id', 'name', 'book_id']);
+                $query->where('processing_status', ChapterProcessingStatusEnum::PROCESSED->value);
+            })
+            ->get();
+    }
+
     public function searchVocabulary(
         User $user,
         LanguageConfig $language,
@@ -24,16 +38,6 @@ class VocabularyService
         int $page,
         int $itemsPerPage
     ): VocabularySearchResultData {
-        // get books and chapters
-        $books = Book::query()
-            ->where('user_id', $user->id)
-            ->where('language', $language->name)
-            ->with('chapters', function ($query) {
-                $query->select(['id', 'name', 'book_id']);
-                $query->where('processing_status', ChapterProcessingStatusEnum::PROCESSED->value);
-            })
-            ->get();
-
         $search = (new VocabularySearchQuery())->retrieve(
             $user,
             $language,
@@ -53,7 +57,6 @@ class VocabularyService
         return new VocabularySearchResultData(
             wordCount: $wordCount,
             words: $words,
-            books: $books,
             pageCount: $pageCount,
             currentPage: $page,
             languageSpaces: $language->hasSpaces(),

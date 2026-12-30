@@ -11,7 +11,9 @@ const updateNotes: UpdateNote[] = [
             'Importing a dictionary into an already existing dictionary table created a duplicate dictionary.',
             "Sorting by words didn't work correctly with phrases on the vocabulary page.",
         ],
-        otherChanges: [],
+        otherChanges: [
+            'Vocabulary page was loading books and chapters at every request, now it will only do it once.',
+        ],
     },
     {
         title: 'v0.16',
