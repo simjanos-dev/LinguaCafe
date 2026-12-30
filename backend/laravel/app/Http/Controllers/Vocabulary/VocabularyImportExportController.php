@@ -30,9 +30,9 @@ class VocabularyImportExportController extends Controller
             bookId: $request->validated('book'),
             chapterId: $request->validated('chapter'),
             stage: $request->validated('stage'),
-            phrases: $request->validated('phrases'),
+            type: $request->validated('type'),
             orderBy: $request->validated('orderBy'),
-            translation: $request->validated('translation'),
+            definitions: $request->validated('definitions'),
             fields: $request->validated('fields')
         );
 

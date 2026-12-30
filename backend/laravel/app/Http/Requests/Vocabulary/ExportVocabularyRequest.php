@@ -30,7 +30,7 @@ class ExportVocabularyRequest extends FormRequest
                 'nullable',
                 'numeric',
             ],
-            'phrases' => [
+            'type' => [
                 'nullable',
                 'string',
             ],
@@ -38,9 +38,9 @@ class ExportVocabularyRequest extends FormRequest
                 'nullable',
                 'string',
             ],
-            'translation' => [
+            'definitions' => [
                 'nullable',
-                'string',
+                'boolean',
             ],
             'fields' => [
                 'required',

@@ -25,8 +25,8 @@ const text = ref<null | string>(null)
 const book = ref<null | number>(null)
 const chapter = ref<null | number>(null)
 const stage = ref<null | Stage>(null)
-const translation = ref<null | 'not empty'>(null)
-const phrases = ref<null | 'only words' | 'only phrases'>(null)
+const definitions = ref<null | true>(null)
+const type = ref<null | 'words' | 'phrases'>(null)
 
 // filter options
 const books = ref<VocabularySearchBook[]>([])
@@ -51,24 +51,24 @@ const chapterItems = computed(() => {
     ]
 })
 
-const translationItems = [
+const definitionsItems = [
     { label: 'Any', value: null },
-    { label: 'Not empty', value: 'not empty' as const },
+    { label: 'Has definitions', value: true as const },
 ]
 
-const phrasesItems = [
-    { label: 'Both', value: null },
-    { label: 'Only words', value: 'only words' as const },
-    { label: 'Only phrases', value: 'only phrases' as const },
+const typeItems = [
+    { label: 'All', value: null },
+    { label: 'Words', value: 'words' as const },
+    { label: 'Phrases', value: 'phrases' as const },
 ]
 
 const activeFilters = computed(() => {
     const dropdownFilters = [
+        { name: 'Type', selected: type, items: typeItems },
         { name: 'Level', selected: stage, items: stageItems },
         { name: 'Book', selected: book, items: bookItems.value },
         { name: 'Chapter', selected: chapter, items: chapterItems.value },
-        { name: 'Translation', selected: translation, items: translationItems },
-        { name: 'Phrases', selected: phrases, items: phrasesItems },
+        { name: 'Definitions', selected: definitions, items: definitionsItems },
     ]
 
     const filterLabels = dropdownFilters.map(({ name, selected, items }) => {
@@ -201,8 +201,8 @@ const loadVocabulary = async () => {
         book.value,
         chapter.value,
         stage.value,
-        translation.value,
-        phrases.value,
+        definitions.value,
+        type.value,
         orderBy.value,
         page.value,
         itemsPerPage.value
@@ -251,7 +251,7 @@ const resetChapter = () => {
     chapter.value = null
 }
 
-const filters = [text, book, chapter, stage, translation, phrases, orderBy]
+const filters = [text, book, chapter, stage, definitions, type, orderBy]
 
 watch(book, resetChapter)
 watch([...filters, itemsPerPage], goToFirstPage)
@@ -296,6 +296,15 @@ onMounted(() => {
 
                     <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-2 mt-4">
                         <USelect
+                            v-model="type"
+                            class="w-full sm:w-36"
+                            variant="subtle"
+                            :items="typeItems"
+                            :disabled="loading"
+                        >
+                            Type
+                        </USelect>
+                        <USelect
                             v-model="stage"
                             class="w-full sm:w-36"
                             variant="subtle"
@@ -325,22 +334,13 @@ onMounted(() => {
                             Chapter
                         </USelect>
                         <USelect
-                            v-model="translation"
+                            v-model="definitions"
                             class="w-full sm:w-36"
                             variant="subtle"
-                            :items="translationItems"
+                            :items="definitionsItems"
                             :disabled="loading"
                         >
-                            Translation
-                        </USelect>
-                        <USelect
-                            v-model="phrases"
-                            class="w-full sm:w-36"
-                            variant="subtle"
-                            :items="phrasesItems"
-                            :disabled="loading"
-                        >
-                            Phrases
+                            Definitions
                         </USelect>
                     </div>
                 </div>

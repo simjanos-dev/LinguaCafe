@@ -20,9 +20,9 @@ class VocabularyImportExportService
         $bookId,
         $chapterId,
         $stage,
-        $phrases,
+        $type,
         $orderBy,
-        $translation,
+        $definitions,
         $fields
     ): Writer {
         $words = (new VocabularySearchQuery())->retrieve(
@@ -32,9 +32,9 @@ class VocabularyImportExportService
             $bookId,
             $chapterId,
             $stage,
-            $phrases,
+            $type,
             $orderBy,
-            $translation
+            $definitions
         )->get();
 
         $csv = Writer::createFromFileObject(new \SplTempFileObject());

@@ -20,9 +20,9 @@ class VocabularySearchQuery
         ?int $bookId,
         ?int $chapterId,
         ?int $stage,
-        ?string $phrases,
+        ?string $type,
         ?string $orderBy,
-        ?string $translation
+        ?bool $definitions
     ): Builder
     {
         $wordsToSkip = config('linguacafe.words_to_skip');
@@ -90,7 +90,7 @@ class VocabularySearchQuery
             $wordSearch = $wordSearch->where('stage', $stage);
         }
 
-        if ($translation == 'not empty') {
+        if ($definitions) {
             $wordSearch = $wordSearch->where('translation', '<>', '');
         }
 
@@ -114,13 +114,13 @@ class VocabularySearchQuery
             $phraseSearch = $phraseSearch->where('stage', $stage);
         }
 
-        if ($translation == 'not empty') {
+        if ($definitions) {
             $phraseSearch = $phraseSearch->where('translation', '<>', '');
         }
 
-        if ($phrases == 'only words') {
+        if ($type == 'words') {
             $search = $wordSearch;
-        } elseif ($phrases == 'only phrases') {
+        } elseif ($type == 'phrases') {
             $search = $phraseSearch;
         } else {
             $search = $wordSearch->union($phraseSearch);

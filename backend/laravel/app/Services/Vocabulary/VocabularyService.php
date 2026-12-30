@@ -32,9 +32,9 @@ class VocabularyService
         ?int $bookId,
         ?int $chapterId,
         ?int $stage,
-        ?string $phrases,
+        ?string $type,
         ?string $orderBy,
-        ?string $translation,
+        ?bool $definitions,
         int $page,
         int $itemsPerPage
     ): VocabularySearchResultData {
@@ -45,9 +45,9 @@ class VocabularyService
             $bookId,
             $chapterId,
             $stage,
-            $phrases,
+            $type,
             $orderBy,
-            $translation
+            $definitions
         );
 
         $wordCount = $search->count();
