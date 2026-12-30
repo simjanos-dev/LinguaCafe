@@ -3,7 +3,8 @@ import ApiCallService from '@services/ApiCallService'
 
 import type { ApiCallResult } from '@lctypes/apicall/ApiCallResult'
 import type { LaravelResource } from '@lctypes/apicall/LaravelResource'
-import type { Stage } from '@lctypes/InteractiveText/Stage'
+import type { VocabularyExportField } from '@lctypes/vocabulary/VocabularyExportField'
+import type { VocabularyFilters } from '@lctypes/vocabulary/VocabularyFilters'
 import type {
     VocabularyItem,
     VocabularyItemUpdatePayload,
@@ -43,13 +44,7 @@ export default class VocabularyService {
     }
 
     async getVocabulary(
-        text: null | string,
-        book: null | number,
-        chapter: null | number,
-        stage: null | Stage,
-        definitions: null | true,
-        type: null | 'words' | 'phrases',
-        orderBy: null | 'words' | '-words' | 'reading' | '-reading' | 'stage' | '-stage',
+        filters: VocabularyFilters,
         page: number,
         itemsPerPage: number
     ): Promise<ApiCallResult<VocabularySearchResult>> {
@@ -58,13 +53,7 @@ export default class VocabularyService {
                 method: 'POST',
                 url: '/api/vocabulary/search',
                 data: {
-                    text,
-                    book,
-                    chapter,
-                    stage,
-                    definitions,
-                    type,
-                    orderBy,
+                    ...filters,
                     page,
                     itemsPerPage,
                 },
@@ -73,6 +62,36 @@ export default class VocabularyService {
             return {
                 ok: true,
                 data: response.data.data,
+                status: response.status,
+            }
+        } catch (error: any) {
+            return {
+                ok: false,
+                error: error ?? null,
+                errorMessages: this.apiCallService.getErrorMessages(error),
+                status: error?.response?.status ?? null,
+            }
+        }
+    }
+
+    // returns the content of the csv file
+    async exportVocabulary(
+        filters: VocabularyFilters,
+        fields: VocabularyExportField[]
+    ): Promise<ApiCallResult<string>> {
+        try {
+            const response = await axios<string>({
+                method: 'POST',
+                url: '/api/vocabulary/export',
+                data: {
+                    ...filters,
+                    fields,
+                },
+            })
+
+            return {
+                ok: true,
+                data: response.data,
                 status: response.status,
             }
         } catch (error: any) {

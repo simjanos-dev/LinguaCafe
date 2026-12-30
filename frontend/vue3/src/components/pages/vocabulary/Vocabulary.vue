@@ -5,6 +5,7 @@ import PageSectionTitle from '@components/custom/PageSectionTitle.vue'
 import BackendTablePagination from '@components/custom/tables/BackendTablePagination.vue'
 import TableSortHeader from '@components/custom/tables/TableSortHeader.vue'
 import EditVocabularyPopup from '@components/popups/vocabulary/EditVocabularyPopup.vue'
+import ExportVocabularyPopup from '@components/popups/vocabulary/ExportVocabularyPopup.vue'
 import VocabularyService from '@services/vocabulary/VocabularyService'
 import { stageToText } from '@src/helpers/StageHelper'
 import { vocabularyItemToText } from '@src/helpers/VocabularyHelper'
@@ -13,6 +14,7 @@ import Store from '@store/Store'
 import type { TableColumn } from '@nuxt/ui'
 import type { SortingState } from '@tanstack/vue-table'
 import type { Stage } from '@lctypes/InteractiveText/Stage'
+import type { VocabularyFilters } from '@lctypes/vocabulary/VocabularyFilters'
 import type { VocabularySearchBook } from '@lctypes/vocabulary/VocabularySearchBook'
 import type { VocabularySearchItem } from '@lctypes/vocabulary/VocabularySearchItem'
 
@@ -107,6 +109,16 @@ const orderBy = computed(() => {
     return null
 })
 
+const filters = computed<VocabularyFilters>(() => ({
+    text: text.value,
+    book: book.value,
+    chapter: chapter.value,
+    stage: stage.value,
+    definitions: definitions.value,
+    type: type.value,
+    orderBy: orderBy.value,
+}))
+
 // pagination
 const page = ref<number>(1)
 const itemsPerPage = ref<number>(25)
@@ -197,13 +209,7 @@ const loadVocabulary = async () => {
 
     loading.value = true
     const response = await vocabularyService.getVocabulary(
-        text.value,
-        book.value,
-        chapter.value,
-        stage.value,
-        definitions.value,
-        type.value,
-        orderBy.value,
+        filters.value,
         page.value,
         itemsPerPage.value
     )
@@ -239,6 +245,9 @@ const openEditPopup = (item: VocabularySearchItem) => {
     editPopup.value = true
 }
 
+// export popup
+const exportPopup = ref<boolean>(false)
+
 const applySearch = () => {
     text.value = searchTerm.value || null
 }
@@ -251,11 +260,9 @@ const resetChapter = () => {
     chapter.value = null
 }
 
-const filters = [text, book, chapter, stage, definitions, type, orderBy]
-
 watch(book, resetChapter)
-watch([...filters, itemsPerPage], goToFirstPage)
-watch([...filters, itemsPerPage, page], loadVocabulary)
+watch([filters, itemsPerPage], goToFirstPage)
+watch([filters, itemsPerPage, page], loadVocabulary)
 
 onMounted(() => {
     loadBooks()
@@ -266,6 +273,7 @@ onMounted(() => {
 <template>
     <ContentSpacer class="h-dvh min-h-96">
         <EditVocabularyPopup v-model="editPopup" :item="editedItem" @updated="loadVocabulary" />
+        <ExportVocabularyPopup v-model="exportPopup" :filters="filters" :words="words" />
 
         <div class="w-full h-full flex flex-col gap-4">
             <!-- Header -->
@@ -342,6 +350,13 @@ onMounted(() => {
                         >
                             Definitions
                         </USelect>
+                        <UButton
+                            class="justify-center font-normal sm:ml-auto"
+                            icon="i-lucide-file-down"
+                            label="Export"
+                            :disabled="loading || !wordCount"
+                            @click="exportPopup = true"
+                        />
                     </div>
                 </div>
             </div>
