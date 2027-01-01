@@ -19,6 +19,8 @@ class VocabularyImageService
 
     private const DOWNLOAD_TIMEOUT_SECONDS = 10;
 
+    private const MAX_HEADER_BYTES = 64 * 1024;
+
     public function __construct()
     {
         //
@@ -30,124 +32,161 @@ class VocabularyImageService
             throw new \Exception('Image does not belong to this user.', 401);
         }
 
+        // Download first: a failed download must leave the current
+        // image exactly as it was.
         $image = $this->downloadImage($url);
 
         $extension = pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION);
-        $timestamp = Carbon::now()->format('YmdHis');
-        $fileName = $model->id . '_' . $timestamp . '.' . $extension;
+        $previousImage = $model->image;
+        $fileName = $this->imageFileName($model, $extension, $previousImage);
         $type = ($model instanceof EncounteredWord) ? 'words' : 'phrases';
 
-        Storage::put('/images/word_images/' . $type . '/' . $user->id . '/' . $fileName, $image);
-
-        if ($model->image) {
-            $this->deleteImage($user, $model);
+        $stored = Storage::put(
+            '/images/word_images/' . $type . '/' . $user->id . '/' . $fileName,
+            $image
+        );
+        if ($stored === false) {
+            throw new \Exception('Could not download image from URL.', 422);
         }
 
-        $model->image = $fileName;
-        $model->save();
+        $this->replaceStoredImage($model, $user, $type, $fileName, $previousImage);
+
+        return $fileName;
+    }
+
+    private function imageFileName(
+        EncounteredWord|Phrase $model,
+        string $extension,
+        ?string $previousImage
+    ): string {
+        $timestamp = Carbon::now()->format('YmdHis');
+        $fileName = $model->id . '_' . $timestamp . '.' . $extension;
+
+        // Never reuse the current file name: writing the new image
+        // must not overwrite the previous one before the replacement
+        // has been saved successfully.
+        $suffix = 1;
+        while ($fileName === $previousImage) {
+            $fileName = $model->id . '_' . $timestamp . '_' . $suffix . '.' . $extension;
+            $suffix++;
+        }
 
         return $fileName;
     }
 
     /**
+     * Point the model at an already stored new image.
+     *
+     * The previous image is only removed after the model has been
+     * saved with the new name. If saving fails, the new file is
+     * removed and the model keeps pointing at the previous image.
+     */
+    private function replaceStoredImage(
+        EncounteredWord|Phrase $model,
+        User $user,
+        string $type,
+        string $fileName,
+        ?string $previousImage
+    ): void {
+        $directory = '/images/word_images/' . $type . '/' . $user->id . '/';
+
+        try {
+            $model->image = $fileName;
+            if ($model->save() === false) {
+                throw new \Exception('Could not save image.', 500);
+            }
+        } catch (\Throwable $exception) {
+            $model->image = $previousImage;
+            try {
+                Storage::delete($directory . $fileName);
+            } catch (\Throwable) {
+                // Keep the original failure; a leftover new file is
+                // harmless next to losing the previous image.
+            }
+            throw $exception;
+        }
+
+        if ($previousImage !== null && $previousImage !== '' && $previousImage !== $fileName) {
+            try {
+                Storage::delete($directory . $previousImage);
+            } catch (\Throwable) {
+                // The new image is already saved. An orphaned old
+                // file must not turn that into a failed request.
+            }
+        }
+    }
+
+    /**
      * Download an image from a user supplied URL.
      *
-     * The URL is fully attacker controlled, so this must not become a way
-     * to read local files or reach services on the server's own network:
-     * only http/https, only hosts that resolve to public addresses, and
-     * every redirect target is checked again before it is followed.
+     * The URL is fully user controlled, so this must not become a way
+     * to read local files or reach services on the server's own
+     * network: only http/https, only hosts that resolve to public
+     * addresses, and every redirect target is checked again before
+     * it is followed.
      *
-     * Note: this validates the addresses a host resolves to, then lets PHP
-     * resolve it again for the actual request. A DNS rebinding attack
-     * between those two lookups is still possible in theory. Closing that
-     * would mean connecting to the validated IP directly, which breaks TLS
-     * hostname verification, so it is left as a known limitation.
+     * Checking DNS answers is not enough on its own. If PHP then
+     * resolved the host name again for the request, the second
+     * lookup could return a different address than the one that was
+     * checked. So the connection is opened to one of the checked
+     * addresses directly, while the request still uses the original
+     * host name for the Host header and, for https, for standard TLS
+     * certificate verification and SNI. The checked destination and
+     * the connected destination are therefore the same.
      */
     protected function downloadImage(string $url): string
     {
         $currentUrl = $url;
 
         for ($redirect = 0; $redirect <= self::MAX_REDIRECTS; $redirect++) {
-            $this->assertPublicHttpUrl($currentUrl);
+            $target = $this->validatedImageUrl($currentUrl);
+            $response = $this->fetchImageUrl($target);
 
-            $context = stream_context_create([
-                'http' => [
-                    'method' => 'GET',
-                    'header' => 'User-Agent: Mozilla/5.0 (Windows NT 10.0; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/50.0.2661.102 Safari/537.36',
-                    'timeout' => self::DOWNLOAD_TIMEOUT_SECONDS,
-                    // Redirects are followed manually below, so each new
-                    // target can be validated before it is requested.
-                    'follow_location' => 0,
-                    'ignore_errors' => true,
-                ],
-                'ssl' => [
-                    'verify_peer' => true,
-                    'verify_peer_name' => true,
-                ],
-            ]);
+            $location = $response['headers']['location'][0] ?? null;
+            if (in_array($response['status'], [301, 302, 303, 307, 308], true)
+                && $location !== null) {
+                if ($redirect === self::MAX_REDIRECTS) {
+                    throw new \Exception('Image URL redirected too many times.', 422);
+                }
+                $currentUrl = $this->resolveRedirectUrl($currentUrl, $location);
+                continue;
+            }
 
-            $stream = @fopen($currentUrl, 'rb', false, $context);
-            if ($stream === false) {
+            if ($response['status'] !== 200 || $response['body'] === '') {
                 throw new \Exception('Could not download image from URL.', 422);
             }
 
-            try {
-                $headers = stream_get_meta_data($stream)['wrapper_data'] ?? [];
-                $status = $this->responseStatus($headers);
-                $location = $this->responseHeader($headers, 'Location');
-
-                if (in_array($status, [301, 302, 303, 307, 308], true) && $location !== null) {
-                    if ($redirect === self::MAX_REDIRECTS) {
-                        throw new \Exception('Image URL redirected too many times.', 422);
-                    }
-                    $currentUrl = $this->resolveRedirectUrl($currentUrl, $location);
-                    continue;
-                }
-
-                if ($status !== 200) {
-                    throw new \Exception('Could not download image from URL.', 422);
-                }
-
-                $image = '';
-                while (!feof($stream)) {
-                    $chunk = fread($stream, 8192);
-                    if ($chunk === false) {
-                        throw new \Exception('Could not download image from URL.', 422);
-                    }
-                    $image .= $chunk;
-                    if (strlen($image) > self::MAX_DOWNLOAD_BYTES) {
-                        throw new \Exception('Image is too large.', 422);
-                    }
-                }
-            } finally {
-                fclose($stream);
-            }
-
-            if ($image === '') {
-                throw new \Exception('Could not download image from URL.', 422);
-            }
-
-            return $image;
+            return $response['body'];
         }
 
         throw new \Exception('Image URL redirected too many times.', 422);
     }
 
     /**
-     * Reject anything that is not an http/https URL pointing at a public
-     * address. This is what stops file:// reads and requests to loopback,
-     * private network and cloud metadata addresses.
+     * Validate a user supplied URL and return everything needed to
+     * connect to it without resolving the host name a second time.
+     *
+     * @return array{scheme: string, host: string, port: int,
+     *     target: string, addresses: string[]}
      */
-    protected function assertPublicHttpUrl(string $url): void
+    protected function validatedImageUrl(string $url): array
     {
+        if (preg_match('/[\x00-\x20\x7F]/', $url) === 1) {
+            throw new \Exception('Image URL is not valid.', 422);
+        }
+
         $parts = parse_url($url);
-        if ($parts === false || empty($parts['scheme']) || empty($parts['host'])) {
+        if ($parts === false || empty($parts['scheme'])) {
             throw new \Exception('Image URL is not valid.', 422);
         }
 
         $scheme = strtolower($parts['scheme']);
         if ($scheme !== 'http' && $scheme !== 'https') {
             throw new \Exception('Only http and https image URLs are allowed.', 422);
+        }
+
+        if (empty($parts['host'])) {
+            throw new \Exception('Image URL is not valid.', 422);
         }
 
         if (isset($parts['user']) || isset($parts['pass'])) {
@@ -172,11 +211,390 @@ class VocabularyImageService
             throw new \Exception('Image URL host is not valid.', 422);
         }
 
-        foreach ($this->resolveHost($host) as $address) {
+        // The host name used for DNS, the Host header and TLS
+        // verification is the ASCII form, so all three agree.
+        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
+            if (preg_match('/[^\x00-\x7F]/', $host) === 1) {
+                if (!function_exists('idn_to_ascii')) {
+                    throw new \Exception('Image URL host is not valid.', 422);
+                }
+                $asciiHost = idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
+                if ($asciiHost === false) {
+                    throw new \Exception('Image URL host is not valid.', 422);
+                }
+                $host = $asciiHost;
+            }
+            $host = strtolower($host);
+        }
+
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+        if ($port < 1 || $port > 65535) {
+            throw new \Exception('Image URL is not valid.', 422);
+        }
+
+        $addresses = $this->resolveHost($host);
+        foreach ($addresses as $address) {
             if (!$this->isPublicAddress($address)) {
                 throw new \Exception('Image URL host is not allowed.', 422);
             }
         }
+
+        $target = ($parts['path'] ?? '') === '' ? '/' : $parts['path'];
+        if (isset($parts['query'])) {
+            $target .= '?' . $parts['query'];
+        }
+
+        return [
+            'scheme' => $scheme,
+            'host' => $host,
+            'port' => $port,
+            'target' => $target,
+            'addresses' => $addresses,
+        ];
+    }
+
+    /**
+     * Reject anything that is not an http/https URL pointing at a
+     * public address.
+     */
+    protected function assertPublicHttpUrl(string $url): void
+    {
+        $this->validatedImageUrl($url);
+    }
+
+    protected function socketAddress(string $address, int $port): string
+    {
+        $host = str_contains($address, ':') ? '[' . $address . ']' : $address;
+
+        return 'tcp://' . $host . ':' . $port;
+    }
+
+    protected function hostHeader(array $target): string
+    {
+        $host = str_contains($target['host'], ':')
+            ? '[' . $target['host'] . ']'
+            : $target['host'];
+        $defaultPort = $target['scheme'] === 'https' ? 443 : 80;
+
+        return $target['port'] === $defaultPort
+            ? $host
+            : $host . ':' . $target['port'];
+    }
+
+    /**
+     * Fetch one validated URL. No redirect is followed here.
+     *
+     * @return array{status: int, headers: array<string, string[]>, body: string}
+     */
+    protected function fetchImageUrl(array $target): array
+    {
+        $deadline = microtime(true) + self::DOWNLOAD_TIMEOUT_SECONDS;
+        $stream = $this->connectToValidatedAddress($target, $deadline);
+
+        try {
+            $request = 'GET ' . $target['target'] . " HTTP/1.1\r\n"
+                . 'Host: ' . $this->hostHeader($target) . "\r\n"
+                . 'User-Agent: Mozilla/5.0 (Windows NT 10.0; WOW64) '
+                . "AppleWebKit/537.36 (KHTML, like Gecko) "
+                . "Chrome/50.0.2661.102 Safari/537.36\r\n"
+                . "Accept: */*\r\n"
+                . "Connection: close\r\n"
+                . "\r\n";
+            $this->writeAll($stream, $request, $deadline);
+
+            return $this->readImageResponse($stream, $deadline);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    /**
+     * Open a connection to one of the addresses that was checked
+     * for this URL. The host name is never resolved again here.
+     *
+     * For https, TLS is started on that connection with the
+     * original host name as the peer name, so certificate chain and
+     * host name verification stay the standard ones, and SNI sends
+     * the host name (not the address) for named hosts.
+     *
+     * @return resource
+     */
+    protected function connectToValidatedAddress(array $target, float $deadline)
+    {
+        $isIpHost = filter_var($target['host'], FILTER_VALIDATE_IP) !== false;
+        $context = stream_context_create([
+            'ssl' => [
+                'verify_peer' => true,
+                'verify_peer_name' => true,
+                'peer_name' => $target['host'],
+                'SNI_enabled' => !$isIpHost,
+                'disable_compression' => true,
+                'alpn_protocols' => 'http/1.1',
+                'crypto_method' => STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT
+                    | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT,
+            ],
+        ]);
+
+        foreach ($target['addresses'] as $address) {
+            $remaining = $deadline - microtime(true);
+            if ($remaining <= 0) {
+                break;
+            }
+
+            $errorCode = 0;
+            $errorMessage = '';
+            $stream = @stream_socket_client(
+                $this->socketAddress($address, $target['port']),
+                $errorCode,
+                $errorMessage,
+                $remaining,
+                STREAM_CLIENT_CONNECT,
+                $context
+            );
+            if ($stream === false) {
+                continue;
+            }
+
+            stream_set_blocking($stream, true);
+            $this->applyDeadline($stream, $deadline);
+
+            if ($target['scheme'] === 'https') {
+                $crypto = @stream_socket_enable_crypto(
+                    $stream,
+                    true,
+                    STREAM_CRYPTO_METHOD_TLSv1_2_CLIENT
+                        | STREAM_CRYPTO_METHOD_TLSv1_3_CLIENT
+                );
+                if ($crypto !== true) {
+                    fclose($stream);
+                    continue;
+                }
+            }
+
+            return $stream;
+        }
+
+        throw new \Exception('Could not download image from URL.', 422);
+    }
+
+    /**
+     * Read one HTTP response. Only a 200 body is read; redirect and
+     * error bodies are not needed and are left unread.
+     *
+     * @param resource $stream
+     * @return array{status: int, headers: array<string, string[]>, body: string}
+     */
+    protected function readImageResponse($stream, float $deadline): array
+    {
+        for ($interim = 0; ; $interim++) {
+            $statusLine = $this->readLine($stream, $deadline);
+            if (preg_match('#^HTTP/1\.[01] (\d{3})(?:\s|$)#', $statusLine, $matches) !== 1) {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            $status = (int) $matches[1];
+            $headers = $this->readHeaders($stream, $deadline);
+
+            // 1xx responses are followed by the real response.
+            if ($status >= 100 && $status < 200) {
+                if ($status === 101 || $interim >= 5) {
+                    throw new \Exception('Could not download image from URL.', 422);
+                }
+                continue;
+            }
+
+            $body = $status === 200
+                ? $this->readBody($stream, $headers, $deadline)
+                : '';
+
+            return ['status' => $status, 'headers' => $headers, 'body' => $body];
+        }
+    }
+
+    /**
+     * @param resource $stream
+     * @return array<string, string[]>
+     */
+    protected function readHeaders($stream, float $deadline): array
+    {
+        $headers = [];
+        $totalBytes = 0;
+
+        while (true) {
+            $line = $this->readLine($stream, $deadline);
+            $totalBytes += strlen($line) + 2;
+            if ($totalBytes > self::MAX_HEADER_BYTES) {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            if ($line === '') {
+                return $headers;
+            }
+            if (preg_match('/^([A-Za-z0-9!#$%&\'*+\-.^_`|~]+):[ \t]*(.*)$/', $line, $matches) !== 1) {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            $headers[strtolower($matches[1])][] = trim($matches[2]);
+        }
+    }
+
+    /**
+     * @param resource $stream
+     * @param array<string, string[]> $headers
+     */
+    protected function readBody($stream, array $headers, float $deadline): string
+    {
+        foreach ($headers['content-encoding'] ?? [] as $encoding) {
+            if (strtolower(trim($encoding)) !== 'identity') {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+        }
+
+        $transferEncoding = [];
+        foreach ($headers['transfer-encoding'] ?? [] as $value) {
+            foreach (explode(',', $value) as $token) {
+                $transferEncoding[] = strtolower(trim($token));
+            }
+        }
+        if ($transferEncoding !== []) {
+            if (end($transferEncoding) !== 'chunked') {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+
+            return $this->readChunkedBody($stream, $deadline);
+        }
+
+        $contentLengths = $headers['content-length'] ?? [];
+        if ($contentLengths !== []) {
+            $length = null;
+            foreach ($contentLengths as $value) {
+                if (preg_match('/^\d+$/', trim($value)) !== 1) {
+                    throw new \Exception('Could not download image from URL.', 422);
+                }
+                if ($length !== null && $length !== (int) trim($value)) {
+                    throw new \Exception('Could not download image from URL.', 422);
+                }
+                $length = (int) trim($value);
+            }
+            if ($length > self::MAX_DOWNLOAD_BYTES) {
+                throw new \Exception('Image is too large.', 422);
+            }
+
+            return $this->readExact($stream, $length, $deadline);
+        }
+
+        $body = '';
+        while (!feof($stream)) {
+            $this->applyDeadline($stream, $deadline);
+            $chunk = fread($stream, 8192);
+            if ($chunk === false || ($chunk === '' && !feof($stream))) {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            $body .= $chunk;
+            if (strlen($body) > self::MAX_DOWNLOAD_BYTES) {
+                throw new \Exception('Image is too large.', 422);
+            }
+        }
+
+        return $body;
+    }
+
+    /**
+     * @param resource $stream
+     */
+    protected function readChunkedBody($stream, float $deadline): string
+    {
+        $body = '';
+
+        while (true) {
+            $sizeLine = trim($this->readLine($stream, $deadline));
+            $sizeText = trim(explode(';', $sizeLine, 2)[0]);
+            if ($sizeText === '' || !ctype_xdigit($sizeText)) {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            // hexdec can return a float for huge values, so the
+            // size cap is checked before casting to int.
+            $size = hexdec($sizeText);
+            if ($size > self::MAX_DOWNLOAD_BYTES - strlen($body)) {
+                throw new \Exception('Image is too large.', 422);
+            }
+            $size = (int) $size;
+
+            if ($size === 0) {
+                // Trailer headers end with an empty line.
+                $this->readHeaders($stream, $deadline);
+
+                return $body;
+            }
+
+            $body .= $this->readExact($stream, $size, $deadline);
+            if ($this->readLine($stream, $deadline) !== '') {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+        }
+    }
+
+    /**
+     * @param resource $stream
+     */
+    protected function readExact($stream, int $length, float $deadline): string
+    {
+        $data = '';
+        while (strlen($data) < $length) {
+            $this->applyDeadline($stream, $deadline);
+            $chunk = fread($stream, min(8192, $length - strlen($data)));
+            if ($chunk === false || $chunk === '') {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            $data .= $chunk;
+        }
+
+        return $data;
+    }
+
+    /**
+     * Read one CRLF (or LF) terminated line, without the ending.
+     *
+     * @param resource $stream
+     */
+    protected function readLine($stream, float $deadline): string
+    {
+        $this->applyDeadline($stream, $deadline);
+        $line = fgets($stream, 8192);
+        if ($line === false) {
+            throw new \Exception('Could not download image from URL.', 422);
+        }
+        if (!str_ends_with($line, "\n") && strlen($line) >= 8191) {
+            throw new \Exception('Could not download image from URL.', 422);
+        }
+
+        return rtrim($line, "\r\n");
+    }
+
+    /**
+     * @param resource $stream
+     */
+    protected function writeAll($stream, string $data, float $deadline): void
+    {
+        $offset = 0;
+        while ($offset < strlen($data)) {
+            $this->applyDeadline($stream, $deadline);
+            $written = fwrite($stream, substr($data, $offset));
+            if ($written === false || $written === 0) {
+                throw new \Exception('Could not download image from URL.', 422);
+            }
+            $offset += $written;
+        }
+    }
+
+    /**
+     * @param resource $stream
+     */
+    protected function applyDeadline($stream, float $deadline): void
+    {
+        $remaining = $deadline - microtime(true);
+        if ($remaining <= 0) {
+            throw new \Exception('Could not download image from URL.', 422);
+        }
+        $seconds = (int) floor($remaining);
+        stream_set_timeout($stream, $seconds, (int) (($remaining - $seconds) * 1000000));
     }
 
     /**
@@ -188,18 +606,10 @@ class VocabularyImageService
             return [$host];
         }
 
-        $lookupHost = $host;
-        if (preg_match('/[^\x00-\x7F]/', $host) === 1 && function_exists('idn_to_ascii')) {
-            $asciiHost = idn_to_ascii($host, IDNA_DEFAULT, INTL_IDNA_VARIANT_UTS46);
-            if ($asciiHost === false) {
-                throw new \Exception('Image URL host is not valid.', 422);
-            }
-            $lookupHost = $asciiHost;
-        }
+        // $host is already the ASCII form (see validatedImageUrl).
+        $addresses = gethostbynamel($host) ?: [];
 
-        $addresses = gethostbynamel($lookupHost) ?: [];
-
-        $aaaaRecords = @dns_get_record($lookupHost, DNS_AAAA);
+        $aaaaRecords = @dns_get_record($host, DNS_AAAA);
         if (is_array($aaaaRecords)) {
             foreach ($aaaaRecords as $record) {
                 if (!empty($record['ipv6'])) {
@@ -335,32 +745,12 @@ class VocabularyImageService
         }
 
         $path = $parts['path'] ?? '/';
+        if (str_starts_with($location, '?')) {
+            return $scheme . '://' . $host . $port . $path . $location;
+        }
         $directory = substr($path, 0, strrpos($path, '/') + 1);
 
         return $scheme . '://' . $host . $port . $directory . $location;
-    }
-
-    protected function responseStatus(array $headers): ?int
-    {
-        foreach ($headers as $header) {
-            if (preg_match('#^HTTP/\S+\s+(\d{3})#', $header, $matches) === 1) {
-                return (int) $matches[1];
-            }
-        }
-
-        return null;
-    }
-
-    protected function responseHeader(array $headers, string $name): ?string
-    {
-        $value = null;
-        foreach ($headers as $header) {
-            if (stripos($header, $name . ':') === 0) {
-                $value = trim(substr($header, strlen($name) + 1));
-            }
-        }
-
-        return $value;
     }
 
     public function uploadImage(User $user, EncounteredWord|Phrase $model, UploadedFile $imageFile): string
@@ -370,18 +760,13 @@ class VocabularyImageService
         }
 
         $extension = $imageFile->clientExtension();
-        $timestamp = Carbon::now()->format('YmdHis');
-        $fileName = $model->id . '_' . $timestamp . '.' . $extension;
+        $previousImage = $model->image;
+        $fileName = $this->imageFileName($model, $extension, $previousImage);
         $type = ($model instanceof EncounteredWord) ? 'words' : 'phrases';
 
         $imageFile->move(storage_path('app/images/word_images/' . $type . '/' . $user->id), $fileName);
 
-        if ($model->image) {
-            $this->deleteImage($user, $model);
-        }
-
-        $model->image = $fileName;
-        $model->save();
+        $this->replaceStoredImage($model, $user, $type, $fileName, $previousImage);
 
         return $fileName;
     }

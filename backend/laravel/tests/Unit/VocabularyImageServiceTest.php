@@ -94,6 +94,8 @@ class VocabularyImageServiceTest extends TestCase
             '6to4 loopback' => ['http://[2002:7f00:1::]/image.png'],
             'credentials' => ['https://user:password@example.com/image.png'],
             'missing host' => ['https:///image.png'],
+            'space in url' => ['http://93.184.216.34/my image.png'],
+            'line break in url' => ["http://93.184.216.34/image.png\r\nHost: example.com"],
         ];
     }
 
@@ -175,10 +177,167 @@ class VocabularyImageServiceTest extends TestCase
             // A redirect to a private address must survive resolution
             // unchanged so the validation in the next loop iteration
             // can reject it.
+            'query only' => [
+                'https://example.com/a/image.png?old=1',
+                '?new=2',
+                'https://example.com/a/image.png?new=2',
+            ],
             'to private address' => [
                 'https://example.com/a/image.png',
                 'http://127.0.0.1/admin',
                 'http://127.0.0.1/admin',
+            ],
+        ];
+    }
+
+    public function test_validated_url_keeps_checked_addresses_and_host_name(): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function validated(string $url): array
+            {
+                return $this->validatedImageUrl($url);
+            }
+
+            public function socket(string $address, int $port): string
+            {
+                return $this->socketAddress($address, $port);
+            }
+
+            public function host(array $target): string
+            {
+                return $this->hostHeader($target);
+            }
+        };
+
+        // The connection is opened to a checked address, while the
+        // host name is kept for the Host header and TLS checks.
+        $target = $service->validated('https://93.184.216.34:8443/a/image.png?size=large');
+        $this->assertSame('https', $target['scheme']);
+        $this->assertSame('93.184.216.34', $target['host']);
+        $this->assertSame(8443, $target['port']);
+        $this->assertSame('/a/image.png?size=large', $target['target']);
+        $this->assertSame(['93.184.216.34'], $target['addresses']);
+        $this->assertSame('tcp://93.184.216.34:8443', $service->socket('93.184.216.34', 8443));
+        $this->assertSame(
+            'tcp://[2606:2800:220:1:248:1893:25c8:1946]:443',
+            $service->socket('2606:2800:220:1:248:1893:25c8:1946', 443)
+        );
+        $this->assertSame('93.184.216.34:8443', $service->host($target));
+        $this->assertSame(
+            'example.com',
+            $service->host([
+                'scheme' => 'https',
+                'host' => 'example.com',
+                'port' => 443,
+                'target' => '/',
+                'addresses' => ['93.184.216.34'],
+            ])
+        );
+    }
+
+    /**
+     * @dataProvider responseProvider
+     */
+    public function test_image_responses_are_parsed(string $raw, int $status, string $body): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function parse($stream): array
+            {
+                return $this->readImageResponse($stream, microtime(true) + 10);
+            }
+        };
+
+        $stream = fopen('php://temp', 'r+b');
+        fwrite($stream, $raw);
+        rewind($stream);
+        try {
+            $response = $service->parse($stream);
+        } finally {
+            fclose($stream);
+        }
+
+        $this->assertSame($status, $response['status']);
+        $this->assertSame($body, $response['body']);
+    }
+
+    public static function responseProvider(): array
+    {
+        return [
+            'content length' => [
+                "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\nPNGDATA",
+                200,
+                'PNGDATA',
+            ],
+            'chunked' => [
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n"
+                . "3\r\nPNG\r\n4;ext=1\r\nDATA\r\n0\r\nX-Trailer: done\r\n\r\n",
+                200,
+                'PNGDATA',
+            ],
+            'until close' => [
+                "HTTP/1.0 200 OK\r\n\r\nPNGDATA",
+                200,
+                'PNGDATA',
+            ],
+            'interim response first' => [
+                "HTTP/1.1 103 Early Hints\r\nLink: </style.css>; rel=preload\r\n\r\n"
+                . "HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\nPNGDATA",
+                200,
+                'PNGDATA',
+            ],
+            'redirect body is not read' => [
+                "HTTP/1.1 302 Found\r\nLocation: /image.png\r\nContent-Length: 4\r\n\r\nnope",
+                302,
+                '',
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider brokenResponseProvider
+     */
+    public function test_broken_image_responses_are_rejected(string $raw): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function parse($stream): array
+            {
+                return $this->readImageResponse($stream, microtime(true) + 10);
+            }
+        };
+
+        $stream = fopen('php://temp', 'r+b');
+        fwrite($stream, $raw);
+        rewind($stream);
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionCode(422);
+
+        try {
+            $service->parse($stream);
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    public static function brokenResponseProvider(): array
+    {
+        return [
+            'not http' => ["hello\r\n\r\nPNGDATA"],
+            'short body' => ["HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\nPNG"],
+            'conflicting lengths' => [
+                "HTTP/1.1 200 OK\r\nContent-Length: 7\r\nContent-Length: 8\r\n\r\nPNGDATA",
+            ],
+            'encoded body' => [
+                "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 7\r\n\r\nPNGDATA",
+            ],
+            'bad chunk size' => [
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nzz\r\nPNGDATA\r\n",
+            ],
+            'oversized length' => [
+                "HTTP/1.1 200 OK\r\nContent-Length: 10485761\r\n\r\n",
             ],
         ];
     }
