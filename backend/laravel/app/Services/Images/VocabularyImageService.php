@@ -17,7 +17,11 @@ class VocabularyImageService
 
     private const MAX_REDIRECTS = 5;
 
+    // One budget for the whole download, redirects included, not a
+    // fresh budget per hop.
     private const DOWNLOAD_TIMEOUT_SECONDS = 10;
+
+    private const MAX_REPLACE_ATTEMPTS = 3;
 
     private const MAX_HEADER_BYTES = 64 * 1024;
 
@@ -36,84 +40,217 @@ class VocabularyImageService
         // image exactly as it was.
         $image = $this->downloadImage($url);
 
-        $extension = pathinfo(parse_url($url, PHP_URL_PATH) ?? '', PATHINFO_EXTENSION);
-        $previousImage = $model->image;
-        $fileName = $this->imageFileName($model, $extension, $previousImage);
+        // The extension comes from the downloaded bytes, never from
+        // the URL: a URL ending in .png can return anything, and a
+        // real image can live at a URL with no extension at all.
+        $extension = $this->detectedImageExtension($image);
         $type = ($model instanceof EncounteredWord) ? 'words' : 'phrases';
+        $directory = '/images/word_images/' . $type . '/' . $user->id . '/';
+        $fileName = $this->uniqueImageFileName($model, $extension, $directory);
 
-        $stored = Storage::put(
-            '/images/word_images/' . $type . '/' . $user->id . '/' . $fileName,
-            $image
-        );
+        try {
+            $stored = Storage::put($directory . $fileName, $image);
+        } catch (\Throwable $exception) {
+            $this->deleteStoredImage($directory, $fileName);
+            throw $exception;
+        }
         if ($stored === false) {
+            $this->deleteStoredImage($directory, $fileName);
             throw new \Exception('Could not download image from URL.', 422);
         }
 
-        $this->replaceStoredImage($model, $user, $type, $fileName, $previousImage);
-
-        return $fileName;
-    }
-
-    private function imageFileName(
-        EncounteredWord|Phrase $model,
-        string $extension,
-        ?string $previousImage
-    ): string {
-        $timestamp = Carbon::now()->format('YmdHis');
-        $fileName = $model->id . '_' . $timestamp . '.' . $extension;
-
-        // Never reuse the current file name: writing the new image
-        // must not overwrite the previous one before the replacement
-        // has been saved successfully.
-        $suffix = 1;
-        while ($fileName === $previousImage) {
-            $fileName = $model->id . '_' . $timestamp . '_' . $suffix . '.' . $extension;
-            $suffix++;
-        }
+        $this->replaceStoredImage($model, $user, $type, $fileName);
 
         return $fileName;
     }
 
     /**
+     * Extension for the actual image format in $image, detected from
+     * the bytes themselves. Anything that is not a supported raster
+     * image is rejected, whatever the URL or response claimed.
+     */
+    protected function detectedImageExtension(string $image): string
+    {
+        return $this->extensionForImageInfo(
+            @getimagesizefromstring($image),
+            'Downloaded file is not a supported image.'
+        );
+    }
+
+    /**
+     * @param array<int, mixed>|false $info result of getimagesize()
+     *                                       or getimagesizefromstring()
+     */
+    protected function extensionForImageInfo(array|false $info, string $errorMessage): string
+    {
+        $extensions = [
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_GIF => 'gif',
+            IMAGETYPE_WEBP => 'webp',
+            IMAGETYPE_BMP => 'bmp',
+        ];
+        if (defined('IMAGETYPE_AVIF')) {
+            $extensions[IMAGETYPE_AVIF] = 'avif';
+        }
+
+        if (!is_array($info)
+            || empty($info[0])
+            || empty($info[1])
+            || !isset($extensions[$info[2] ?? null])) {
+            throw new \Exception($errorMessage, 422);
+        }
+
+        return $extensions[$info[2]];
+    }
+
+    /**
+     * A fresh file name for one write. The random part means two
+     * writes in the same second never share a name, so one request
+     * cannot overwrite or delete another request's image.
+     */
+    protected function imageFileName(EncounteredWord|Phrase $model, string $extension): string
+    {
+        $timestamp = Carbon::now()->format('YmdHis');
+
+        return $model->id . '_' . $timestamp . '_'
+            . bin2hex(random_bytes(8)) . '.' . $extension;
+    }
+
+    private function uniqueImageFileName(
+        EncounteredWord|Phrase $model,
+        string $extension,
+        string $directory
+    ): string {
+        do {
+            $fileName = $this->imageFileName($model, $extension);
+        } while (Storage::exists($directory . $fileName));
+
+        return $fileName;
+    }
+
+    private function deleteStoredImage(string $directory, string $fileName): void
+    {
+        try {
+            Storage::delete($directory . $fileName);
+        } catch (\Throwable) {
+            // Best effort cleanup of a file nothing points at.
+        }
+    }
+
+    /**
      * Point the model at an already stored new image.
      *
-     * The previous image is only removed after the model has been
-     * saved with the new name. If saving fails, the new file is
-     * removed and the model keeps pointing at the previous image.
+     * The row is only updated while it still holds the image name
+     * that was just read from the database, so a concurrent request
+     * that saved its own image in the meantime is never silently
+     * overwritten or deleted: this request re-reads and retries a
+     * few times, and if it still cannot win, its own file is
+     * removed and the image that did win stays in place. The image
+     * being replaced is only removed after the update succeeds, so
+     * a failed save leaves the previous image exactly as it was.
      */
     private function replaceStoredImage(
         EncounteredWord|Phrase $model,
         User $user,
         string $type,
-        string $fileName,
-        ?string $previousImage
+        string $fileName
     ): void {
         $directory = '/images/word_images/' . $type . '/' . $user->id . '/';
+        $replacedImage = null;
+        $applied = false;
 
         try {
-            $model->image = $fileName;
-            if ($model->save() === false) {
-                throw new \Exception('Could not save image.', 500);
+            for ($attempt = 0; $attempt < self::MAX_REPLACE_ATTEMPTS; $attempt++) {
+                $currentImage = $this->currentImageName($model, $user);
+                if ($currentImage === $fileName) {
+                    $replacedImage = null;
+                    $applied = true;
+                    break;
+                }
+
+                $replacedImage = $currentImage;
+                $updated = $this->updateImageIfCurrent(
+                    $model,
+                    $user,
+                    $currentImage,
+                    $fileName
+                );
+                if ($updated === 1) {
+                    $applied = true;
+                    break;
+                }
+                // Another request changed the image first. Loop to
+                // re-read it and try against the new value.
+            }
+
+            if (!$applied) {
+                throw new \Exception(
+                    'Image was changed by another request. Please try again.',
+                    409
+                );
             }
         } catch (\Throwable $exception) {
-            $model->image = $previousImage;
-            try {
-                Storage::delete($directory . $fileName);
-            } catch (\Throwable) {
-                // Keep the original failure; a leftover new file is
-                // harmless next to losing the previous image.
+            if (!$applied) {
+                // A database error can surface after the update was
+                // applied. Only remove the new file once the row is
+                // known not to point at it; if that cannot be read,
+                // a leftover file is safer than deleting the image
+                // the row may now use.
+                try {
+                    $applied = $this->currentImageName($model, $user) === $fileName;
+                } catch (\Throwable) {
+                    throw $exception;
+                }
+                if (!$applied) {
+                    $this->deleteStoredImage($directory, $fileName);
+                    throw $exception;
+                }
             }
-            throw $exception;
         }
 
-        if ($previousImage !== null && $previousImage !== '' && $previousImage !== $fileName) {
-            try {
-                Storage::delete($directory . $previousImage);
-            } catch (\Throwable) {
-                // The new image is already saved. An orphaned old
-                // file must not turn that into a failed request.
-            }
+        $model->image = $fileName;
+
+        if ($replacedImage !== null && $replacedImage !== ''
+            && $replacedImage !== $fileName) {
+            // The new image is already saved. An orphaned old file
+            // must not turn that into a failed request.
+            $this->deleteStoredImage($directory, $replacedImage);
         }
+    }
+
+    private function currentImageName(EncounteredWord|Phrase $model, User $user): ?string
+    {
+        $row = $model->newQuery()
+            ->whereKey($model->getKey())
+            ->where('user_id', $user->id)
+            ->first(['image']);
+        if ($row === null) {
+            throw new \Exception('This word or phrase does not exist.', 404);
+        }
+
+        return $row->image;
+    }
+
+    private function updateImageIfCurrent(
+        EncounteredWord|Phrase $model,
+        User $user,
+        ?string $currentImage,
+        string $fileName
+    ): int {
+        $query = $model->newQuery()
+            ->whereKey($model->getKey())
+            ->where('user_id', $user->id);
+
+        if ($currentImage === null || $currentImage === '') {
+            $query->where(function ($query) {
+                $query->whereNull('image')->orWhere('image', '');
+            });
+        } else {
+            $query->where('image', $currentImage);
+        }
+
+        return $query->update(['image' => $fileName]);
     }
 
     /**
@@ -138,9 +275,14 @@ class VocabularyImageService
     {
         $currentUrl = $url;
 
+        // One deadline for the whole download: every redirect hop
+        // and host lookup spends from the same budget instead of
+        // starting a fresh one.
+        $deadline = microtime(true) + self::DOWNLOAD_TIMEOUT_SECONDS;
+
         for ($redirect = 0; $redirect <= self::MAX_REDIRECTS; $redirect++) {
-            $target = $this->validatedImageUrl($currentUrl);
-            $response = $this->fetchImageUrl($target);
+            $target = $this->validatedImageUrl($currentUrl, $deadline);
+            $response = $this->fetchImageUrl($target, $deadline);
 
             $location = $response['headers']['location'][0] ?? null;
             if (in_array($response['status'], [301, 302, 303, 307, 308], true)
@@ -169,8 +311,9 @@ class VocabularyImageService
      * @return array{scheme: string, host: string, port: int,
      *     target: string, addresses: string[]}
      */
-    protected function validatedImageUrl(string $url): array
+    protected function validatedImageUrl(string $url, ?float $deadline = null): array
     {
+        $this->assertWithinDeadline($deadline);
         if (preg_match('/[\x00-\x20\x7F]/', $url) === 1) {
             throw new \Exception('Image URL is not valid.', 422);
         }
@@ -233,6 +376,11 @@ class VocabularyImageService
         }
 
         $addresses = $this->resolveHost($host);
+        // Host lookup itself is a blocking system call that cannot
+        // be interrupted, so it is checked against the deadline on
+        // both sides: a slow lookup spends the download budget and
+        // fails here instead of extending it.
+        $this->assertWithinDeadline($deadline);
         foreach ($addresses as $address) {
             if (!$this->isPublicAddress($address)) {
                 throw new \Exception('Image URL host is not allowed.', 422);
@@ -286,9 +434,8 @@ class VocabularyImageService
      *
      * @return array{status: int, headers: array<string, string[]>, body: string}
      */
-    protected function fetchImageUrl(array $target): array
+    protected function fetchImageUrl(array $target, float $deadline): array
     {
-        $deadline = microtime(true) + self::DOWNLOAD_TIMEOUT_SECONDS;
         $stream = $this->connectToValidatedAddress($target, $deadline);
 
         try {
@@ -587,11 +734,18 @@ class VocabularyImageService
     /**
      * @param resource $stream
      */
+    protected function assertWithinDeadline(?float $deadline): void
+    {
+        if ($deadline !== null && microtime(true) >= $deadline) {
+            throw new \Exception('Image download timed out.', 422);
+        }
+    }
+
     protected function applyDeadline($stream, float $deadline): void
     {
         $remaining = $deadline - microtime(true);
         if ($remaining <= 0) {
-            throw new \Exception('Could not download image from URL.', 422);
+            throw new \Exception('Image download timed out.', 422);
         }
         $seconds = (int) floor($remaining);
         stream_set_timeout($stream, $seconds, (int) (($remaining - $seconds) * 1000000));
@@ -759,14 +913,28 @@ class VocabularyImageService
             throw new \Exception('Image does not belong to this user.', 401);
         }
 
-        $extension = $imageFile->clientExtension();
-        $previousImage = $model->image;
-        $fileName = $this->imageFileName($model, $extension, $previousImage);
+        // Same rule as downloads: the format is read from the file
+        // itself, not from the name the client gave it.
+        $path = $imageFile->getRealPath();
+        $extension = $this->extensionForImageInfo(
+            $path === false ? false : @getimagesize($path),
+            'Uploaded file is not a supported image.'
+        );
         $type = ($model instanceof EncounteredWord) ? 'words' : 'phrases';
+        $directory = '/images/word_images/' . $type . '/' . $user->id . '/';
+        $fileName = $this->uniqueImageFileName($model, $extension, $directory);
 
-        $imageFile->move(storage_path('app/images/word_images/' . $type . '/' . $user->id), $fileName);
+        try {
+            $imageFile->move(
+                storage_path('app/images/word_images/' . $type . '/' . $user->id),
+                $fileName
+            );
+        } catch (\Throwable $exception) {
+            $this->deleteStoredImage($directory, $fileName);
+            throw $exception;
+        }
 
-        $this->replaceStoredImage($model, $user, $type, $fileName, $previousImage);
+        $this->replaceStoredImage($model, $user, $type, $fileName);
 
         return $fileName;
     }

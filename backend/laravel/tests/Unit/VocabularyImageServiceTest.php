@@ -341,4 +341,169 @@ class VocabularyImageServiceTest extends TestCase
             ],
         ];
     }
+    /**
+     * @dataProvider imageFormatProvider
+     */
+    public function test_image_format_is_detected_from_the_bytes(string $base64, string $extension): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function extension(string $image): string
+            {
+                return $this->detectedImageExtension($image);
+            }
+        };
+
+        $this->assertSame($extension, $service->extension(base64_decode($base64)));
+    }
+
+    public static function imageFormatProvider(): array
+    {
+        // One pixel images in each supported format.
+        return [
+            'png' => [
+                'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8Xw8AAwMCAO+ip1sAAAAASUVORK5CYII=',
+                'png',
+            ],
+            'jpeg' => [
+                '/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////'
+                . '////////////////////////////////////////2wBDAf//////////////////////'
+                . '////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB'
+                . '/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEA'
+                . 'AAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==',
+                'jpg',
+            ],
+            'gif' => ['R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'gif'],
+            'webp' => ['UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEADsD+JaQAA3AA/vuUAAA=', 'webp'],
+            'bmp' => [
+                'Qk06AAAAAAAAADYAAAAoAAAAAQAAAAEAAAABABgAAAAAAAQAAADEDgAAxA4AAAAAAAAAAAAA////AA==',
+                'bmp',
+            ],
+        ];
+    }
+
+    /**
+     * @dataProvider nonImageProvider
+     */
+    public function test_non_image_content_is_rejected(string $content): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function extension(string $image): string
+            {
+                return $this->detectedImageExtension($image);
+            }
+        };
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionCode(422);
+
+        $service->extension($content);
+    }
+
+    public static function nonImageProvider(): array
+    {
+        return [
+            'html page' => ['<html><body>not an image</body></html>'],
+            'script' => ['<?php echo "not an image";'],
+            'svg document' => ['<svg xmlns="http://www.w3.org/2000/svg"></svg>'],
+            'plain text' => ['just some text'],
+            'empty' => [''],
+            'truncated png signature' => ["\x89PNG\r\n\x1a\n"],
+        ];
+    }
+
+    public function test_image_file_names_are_unique_per_write(): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function fileName(EncounteredWord $word, string $extension): string
+            {
+                return $this->imageFileName($word, $extension);
+            }
+        };
+
+        $word = new EncounteredWord;
+        $word->id = 7;
+
+        $names = [];
+        for ($i = 0; $i < 50; $i++) {
+            $names[] = $service->fileName($word, 'png');
+        }
+
+        $this->assertSame($names, array_unique($names));
+        foreach ($names as $name) {
+            $this->assertMatchesRegularExpression('/^7_\d{14}_[0-9a-f]{16}\.png$/', $name);
+        }
+    }
+
+    public function test_whole_download_shares_one_deadline_across_redirects(): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            /** @var float[] */
+            public array $deadlines = [];
+
+            public function download(string $url): string
+            {
+                return $this->downloadImage($url);
+            }
+
+            protected function validatedImageUrl(string $url, ?float $deadline = null): array
+            {
+                $this->deadlines[] = $deadline;
+
+                return [
+                    'scheme' => 'https',
+                    'host' => 'example.com',
+                    'port' => 443,
+                    'target' => '/',
+                    'addresses' => ['93.184.216.34'],
+                ];
+            }
+
+            protected function fetchImageUrl(array $target, float $deadline): array
+            {
+                $this->deadlines[] = $deadline;
+                if (count($this->deadlines) < 4) {
+                    return [
+                        'status' => 302,
+                        'headers' => ['location' => ['https://example.com/image.png']],
+                        'body' => '',
+                    ];
+                }
+
+                return ['status' => 200, 'headers' => [], 'body' => 'PNGDATA'];
+            }
+        };
+
+        $before = microtime(true);
+        $this->assertSame('PNGDATA', $service->download('https://example.com/image.png'));
+
+        // Validation and fetch for both hops all spend from the same
+        // ten second budget instead of restarting it per hop.
+        $this->assertCount(4, $service->deadlines);
+        $this->assertSame(
+            [$service->deadlines[0]],
+            array_values(array_unique($service->deadlines))
+        );
+        $this->assertGreaterThanOrEqual($before + 10, $service->deadlines[0]);
+        $this->assertLessThanOrEqual(microtime(true) + 10, $service->deadlines[0]);
+    }
+
+    public function test_expired_download_deadline_is_rejected_before_fetching(): void
+    {
+        $service = new class extends VocabularyImageService
+        {
+            public function validate(string $url, float $deadline): void
+            {
+                $this->validatedImageUrl($url, $deadline);
+            }
+        };
+
+        $this->expectException(\Exception::class);
+        $this->expectExceptionCode(422);
+
+        $service->validate('https://93.184.216.34/image.png', microtime(true) - 1);
+    }
 }
